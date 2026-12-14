@@ -426,8 +426,8 @@ jobs:
             $update = " Already have TWIST Console $base or newer? **TWIST-Console-$ver-mise-a-jour.exe** ($mb MB) updates it in place, without the whole installer (for a slow or metered connection)."
           }
           if ($env:SIGN -eq 'true') { $signed = "The Windows programs and installers are signed (free code signing provided by SignPath.io, certificate by SignPath Foundation)." }
-          else { $signed = "The programs are not signed: if Windows SmartScreen stops the installer, 'More info' then 'Run anyway'." }
-          $notes = "TWIST Console $ver`n`n- **Windows** 10 / 11 (64 bits): download and run **TWIST-Console-$ver-setup.exe**.$update`n- **macOS** 10.15 or later (Intel): **TWIST-Console-$ver-mac-intel.dmg** (added a few minutes after the Windows installer); the first time, right click › Open.`n- **Linux**: build from the sources (README, Build).`n`nThe user's guide (French) is attached as PDF. $signed`n`n## Changes`n" + $m.Groups[1].Value
+          else { $signed = "The programs are not signed: if Windows SmartScreen stops the installer, 'More info' then 'Run anyway'; see the README, 'Installing the unsigned programs'." }
+          $notes = "TWIST Console $ver`n`n- **Windows** 10 / 11 (64 bits): download and run **TWIST-Console-$ver-setup.exe**.$update`n- **macOS** 10.15 or later (Intel): **TWIST-Console-$ver-mac-intel.dmg** (added a few minutes after the Windows installer); the first time, allow it to open (README, 'Installing the unsigned programs').`n- **Linux**: build from the sources (README, Build).`n`nThe user's guide (French) is attached as PDF. $signed`n`n## Changes`n" + $m.Groups[1].Value
           Set-Content notes.md $notes -Encoding utf8
           $setup = (Get-ChildItem dist/setup/*.exe).FullName
           gh release upload $tag $setup dist/setup/latest.json docs/TWIST-Console-Guide-utilisateur.pdf --clobber  # (latest.json: step above)
