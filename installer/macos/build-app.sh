@@ -12,8 +12,8 @@
 #   MacOS/hamlib/     rigctld, rigctl
 #   MacOS/            also the user's guide (PDF, Word) and the testers' guide
 #   Resources/        icon
-# Signed "ad hoc" only (no Apple developer certificate): the first time,
-# right click › Ouvrir in the Finder.
+# Signed "ad hoc" only (no Apple developer certificate): to be
+# allowed the first time (README, Installing the unsigned programs).
 set -euo pipefail
 DEPS=$(cd "$1" && pwd)
 VER=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' app/Twist.App/Twist.App.csproj | head -1)

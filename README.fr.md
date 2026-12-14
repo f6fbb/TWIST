@@ -33,15 +33,14 @@ quoi l'installer :
 | Système | Quoi installer |
 |---|---|
 | **Windows** 10 / 11 (64 bits) | `TWIST-Console-<version>-setup.exe` : l'application, ses bibliothèques, Hamlib et les décodeurs, sans droits d'administrateur. Ensuite, le programme propose lui-même les nouvelles versions. |
-| **macOS** 10.15 ou plus récent (Intel ; sur Apple Silicon par Rosetta 2, pas encore essayé) | `TWIST-Console-<version>-mac-intel.dmg` : glisser TWIST Console dans Applications ; la première fois, clic droit › Ouvrir (pas encore signé par Apple). |
+| **macOS** 10.15 ou plus récent (Intel ; sur Apple Silicon par Rosetta 2, pas encore essayé) | `TWIST-Console-<version>-mac-intel.dmg` : glisser TWIST Console dans Applications ; la première fois, autoriser son ouverture (voir plus bas). |
 | **Linux** (x86-64) | compilé depuis les sources en quelques minutes, voir [Compilation](#compilation) : les bibliothèques et les décodeurs par `make`, l'application par `dotnet`. |
 
 Les décodeurs `twistd`, `operad` et `pi4d` sont fournis avec
 l'installation Windows (dossier `outils`) et compilés par `make` sous
-Linux et macOS. Les versions publiées jusqu'ici ne sont pas encore
-signées : Windows SmartScreen demande une confirmation (Informations
-complémentaires › Exécuter quand même) ; voir
-[Signature du code](#signature-du-code).
+Linux et macOS. Les programmes ne sont pas encore signés : Windows et
+macOS demandent une confirmation la première fois, voir
+[Installer les programmes non signés](#installer-les-programmes-non-signés).
 
 ## TWIST Console
 
@@ -125,36 +124,71 @@ mingw-w64-ucrt-x86_64-fftw mingw-w64-ucrt-x86_64-portaudio make`, puis
 [`docs/WINDOWS.md`](docs/WINDOWS.md). La CI construit l'installation
 de TWIST Console ; chaque version publiée la contient.
 
-## Signature du code
+## Installer les programmes non signés
 
-Signature du code sous Windows offerte par [SignPath.io](https://about.signpath.io),
-certificat de la [SignPath Foundation](https://signpath.org). *En cours
-de mise en place : les versions publiées jusqu'ici ne sont pas signées.*
+Les versions publiées jusqu'ici ne sont pas signées par un certificat
+de signature de code (un certificat pour les installations Windows est
+en cours d'obtention ; il n'y en a pas pour macOS). Windows et macOS
+préviennent donc avant de les lancer la première fois. Ne le téléchargez que depuis
+les [versions publiées](https://github.com/f6fbb/TWIST/releases) de ce
+dépôt ; chaque fichier y montre son empreinte `sha256`.
 
-- **Ce qui est signé** : les installations Windows d'une version
-  publiée (`TWIST-Console-<version>-setup.exe`, `-mise-a-jour.exe`) et
-  nos propres programmes et bibliothèques qu'elles contiennent
-  (`Twist.exe`, `twistd`, `operad`, `pi4d`, `libtwcore`, `libtwist`,
-  `libopera`, `libpi4`…), compilés depuis ce dépôt par GitHub Actions
-  uniquement ; les bibliothèques d'autres projets (FFTW, PortAudio,
-  Hamlib, .NET, Avalonia) ne sont pas signées par nous. Détails :
-  [`docs/SIGNING.md`](docs/SIGNING.md) (en anglais).
-- **Contributeurs et relecteurs** : [GiPe66](https://github.com/GiPe66)
-  (F6FBB).
-- **Approbateurs** : [GiPe66](https://github.com/GiPe66) (F6FBB), chaque
-  demande de signature approuvée à la main.
-- **Confidentialité** : ce programme ne transmet aucune information à
-  d'autres systèmes en réseau sans que l'utilisateur, ou la personne
-  qui l'installe ou l'exploite, ne le demande expressément. Ce qu'il
-  peut envoyer, chaque point activé ou non dans les Réglages :
-  - la recherche de nouvelles versions : une demande de
-    `update.f6fbb.org/twist/latest.json` (activée par défaut ; rien
-    d'autre n'est envoyé que la demande, avec la version du programme) ;
-  - le locator d'un indicatif reçu sans locator : l'indicatif, demandé
-    à `spots.f6fbb.org` (activé par défaut) ;
-  - les spots reçus, vers fbbspots (`spots.f6fbb.org`) ou un serveur
-    MQTT : seulement si l'utilisateur les configure (désactivé par
-    défaut).
+### Windows
+
+1. **Le navigateur** peut dire que le fichier « n'est pas couramment
+   téléchargé » :
+   - Edge : les **…** à côté du fichier › **Conserver**, puis **Afficher
+     plus** › **Conserver quand même** ;
+   - Chrome, Firefox : **Conserver**.
+2. **SmartScreen** affiche « Windows a protégé votre ordinateur »
+   (éditeur : *Éditeur inconnu*) : **Informations complémentaires**,
+   puis **Exécuter quand même**.
+   Ou avant de le lancer : clic droit sur le fichier › **Propriétés** ›
+   cocher **Débloquer** › OK ; l'installation démarre alors sans cette
+   fenêtre.
+3. **Contrôle intelligent des applications** (Windows 11 ; « Le Contrôle
+   intelligent des applications a bloqué une application potentiellement
+   dangereuse », sans bouton *Exécuter quand même*) : il bloque tout
+   programme non signé. Le seul moyen est de le désactiver : Sécurité
+   Windows › Contrôle des applications et du navigateur › Paramètres du
+   contrôle intelligent des applications › **Désactivé**. Sur certaines
+   versions de Windows, on ne peut plus le réactiver sans réinstaller
+   Windows : à décider en connaissance de cause.
+4. Si un **antivirus** met l'installation ou `Twist.exe` en quarantaine
+   (une fausse alerte, rare mais possible avec un programme non signé),
+   le restaurer et ajouter une exception, ou nous le signaler.
+
+Les mises à jour proposées par le programme lui-même (bouton
+*Installer*) ne redemandent rien.
+
+Pour vérifier un téléchargement (PowerShell), comparer avec le `sha256`
+affiché sur la page de la version :
+
+```
+Get-FileHash .\TWIST-Console-<version>-setup.exe
+```
+
+### macOS
+
+1. Ouvrir le `.dmg` et glisser TWIST Console dans Applications.
+2. La première ouverture est refusée (« Apple n'a pas pu vérifier… ») :
+   cliquer sur **Terminé** (et non *Placer dans la corbeille*), puis :
+   - **macOS 15 Sequoia ou plus récent** : Réglages Système ›
+     **Confidentialité et sécurité**, en bas « TWIST Console a été
+     bloqué… » › **Ouvrir quand même**, le mot de passe, puis **Ouvrir** ;
+   - **macOS 10.15 à 14** : clic droit (ou Ctrl-clic) sur TWIST Console
+     dans Applications › **Ouvrir**, puis **Ouvrir** ; ou Préférences
+     Système › Sécurité et confidentialité › **Ouvrir quand même**.
+3. Si macOS dit que TWIST Console « est endommagé et ne peut pas être
+   ouvert », dans le Terminal :
+
+   ```
+   xattr -dr com.apple.quarantine "/Applications/TWIST Console.app"
+   ```
+
+Ce n'est à faire qu'une fois ; les ouvertures suivantes sont normales.
+
+Pour vérifier un téléchargement : `shasum -a 256 TWIST-Console-<version>-mac-intel.dmg`.
 
 ## Licence et crédits
 

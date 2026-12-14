@@ -32,14 +32,14 @@ install:
 | System | What to install |
 |---|---|
 | **Windows** 10 / 11 (64 bits) | `TWIST-Console-<version>-setup.exe`: the application, its libraries, Hamlib and the decoders, no administrator rights needed. Afterwards the program offers the new versions itself. |
-| **macOS** 10.15 or later (Intel; on Apple Silicon through Rosetta 2, not tested yet) | `TWIST-Console-<version>-mac-intel.dmg`: drag TWIST Console into Applications; the first time, right click › Open (not signed by Apple yet). |
+| **macOS** 10.15 or later (Intel; on Apple Silicon through Rosetta 2, not tested yet) | `TWIST-Console-<version>-mac-intel.dmg`: drag TWIST Console into Applications; the first time, allow it to open (see below). |
 | **Linux** (x86-64) | built from the sources in a few minutes, see [Build](#build): the libraries and decoders with `make`, the application with `dotnet`. |
 
 The decoders `twistd`, `operad` and `pi4d` come with the Windows
 installer (`outils` folder) and are built by `make` on Linux and macOS.
-The releases published so far are not signed yet: Windows SmartScreen
-asks for a confirmation (More info › Run anyway); see
-[Code signing policy](#code-signing-policy).
+The programs are not signed yet: Windows and macOS ask for a
+confirmation the first time, see
+[Installing the unsigned programs](#installing-the-unsigned-programs).
 
 ## TWIST Console
 
@@ -122,34 +122,66 @@ mingw-w64-ucrt-x86_64-fftw mingw-w64-ucrt-x86_64-portaudio make`, then
 [`docs/WINDOWS.md`](docs/WINDOWS.md). The CI builds the installer of
 TWIST Console; each Release carries it.
 
-## Code signing policy
+## Installing the unsigned programs
 
-Free code signing on Windows provided by [SignPath.io](https://about.signpath.io),
-certificate by [SignPath Foundation](https://signpath.org). *Being set
-up: the releases published so far are not signed.*
+The releases published so far are not signed with a code signing
+certificate (a certificate for the Windows installers is being
+obtained; there is none for macOS). Windows and macOS therefore warn
+before running them the first time. Download it only from the
+[Releases](https://github.com/f6fbb/TWIST/releases) of this repository;
+each file there shows its `sha256` fingerprint.
 
-- **What is signed**: the Windows installers of a Release
-  (`TWIST-Console-<version>-setup.exe`, `-mise-a-jour.exe`) and our own
-  programs and libraries in them (`Twist.exe`, `twistd`, `operad`,
-  `pi4d`, `libtwcore`, `libtwist`, `libopera`, `libpi4`…), built from
-  this repository by GitHub Actions only; the third-party libraries
-  (FFTW, PortAudio, Hamlib, .NET, Avalonia) are not signed by us. Details:
-  [`docs/SIGNING.md`](docs/SIGNING.md).
-- **Committers and reviewers**: [GiPe66](https://github.com/GiPe66)
-  (F6FBB).
-- **Approvers**: [GiPe66](https://github.com/GiPe66) (F6FBB), each
-  signing request approved by hand.
-- **Privacy**: this program will not transfer any information to other
-  networked systems unless specifically requested by the user or the
-  person installing or operating it. What it can send, each turned on
-  or off in Réglages:
-  - the check for new versions: a request for
-    `update.f6fbb.org/twist/latest.json` (on by default; nothing sent but
-    the request itself, with the program's version);
-  - the locator of a callsign heard without one: the callsign, asked of
-    `spots.f6fbb.org` (on by default);
-  - the spots received, to fbbspots (`spots.f6fbb.org`) or to an MQTT
-    broker: only when the user configures them (off by default).
+### Windows
+
+1. **The browser** may say that the file "isn't commonly downloaded":
+   - Edge: the **…** next to the file › **Keep**, then **Show more** ›
+     **Keep anyway**;
+   - Chrome, Firefox: **Keep**.
+2. **SmartScreen** shows "Windows protected your PC" (publisher:
+   *Unknown publisher*): **More info**, then **Run anyway**.
+   Or beforehand: right click on the file › **Properties** › tick
+   **Unblock** › OK; the installer then starts without this window.
+3. **Smart App Control** (Windows 11; "Smart App Control blocked an app
+   that may be unsafe", with no *Run anyway* button): it blocks every
+   unsigned program. The only way is to turn it off: Windows Security ›
+   App & browser control › Smart App Control settings › **Off**. On some
+   versions of Windows it cannot be turned on again without reinstalling
+   Windows: decide knowingly.
+4. If an **antivirus** puts the installer or `Twist.exe` in quarantine (a
+   false positive, rare with an unsigned program), restore it and add an
+   exception, or tell us in an issue.
+
+The updates offered by the program itself (the *Installer* button) do
+not ask again.
+
+To check a download (PowerShell), compare with the `sha256` shown on
+the Release page:
+
+```
+Get-FileHash .\TWIST-Console-<version>-setup.exe
+```
+
+### macOS
+
+1. Open the `.dmg` and drag TWIST Console into Applications.
+2. The first opening is refused ("Apple could not verify…"): click
+   **Done** (not *Move to Bin*), then:
+   - **macOS 15 Sequoia or later**: System Settings › **Privacy &
+     Security**, at the bottom "TWIST Console was blocked…" › **Open
+     Anyway**, your password, then **Open**;
+   - **macOS 10.15 to 14**: right click (or Ctrl-click) on TWIST Console
+     in Applications › **Open**, then **Open**; or System Preferences ›
+     Security & Privacy › **Open Anyway**.
+3. If macOS says that TWIST Console "is damaged and can't be opened", in
+   Terminal:
+
+   ```
+   xattr -dr com.apple.quarantine "/Applications/TWIST Console.app"
+   ```
+
+This is needed only once; the next openings are normal.
+
+To check a download: `shasum -a 256 TWIST-Console-<version>-mac-intel.dmg`.
 
 ## Licence and credits
 

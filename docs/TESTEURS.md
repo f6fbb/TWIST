@@ -14,9 +14,12 @@ Installation
 ------------
 
 1. Lancer TWIST-Console-<version>-setup.exe. Windows 10 ou 11, 64 bits.
-   Le programme n'est pas encore signé : si Windows SmartScreen affiche
-   « Windows a protégé votre ordinateur », cliquer sur « Informations
-   complémentaires » puis « Exécuter quand même ».
+   Le programme n'est pas signé : si le navigateur dit que le fichier
+   « n'est pas couramment téléchargé », choisir « Conserver » ; si
+   Windows SmartScreen affiche « Windows a protégé votre ordinateur »,
+   cliquer sur « Informations complémentaires » puis « Exécuter quand
+   même ». Le cas du Contrôle intelligent des applications (Windows 11)
+   et des antivirus : README, « Installer les programmes non signés ».
 2. L'installation se fait pour votre compte, sans droits administrateur
    (ou pour tous les utilisateurs si vous le choisissez).
 3. Menu Démarrer › TWIST Console. Si la fenêtre reste vide ou noire (pilote
@@ -38,10 +41,13 @@ Mac (version expérimentale) : Mac à processeur Intel, macOS 10.15
 (Catalina) ou plus récent.
 1. Ouvrir TWIST-Console-<version>-mac-intel.dmg et glisser TWIST Console dans
    Applications (ou décompresser le .zip).
-2. Le programme n'est pas signé par Apple : la première fois, clic droit
-   (ou Ctrl-clic) sur TWIST Console › Ouvrir, puis Ouvrir. Si macOS refuse
-   encore : Préférences Système › Sécurité et confidentialité › « Ouvrir
-   quand même ».
+2. Le programme n'est pas signé par Apple : la première ouverture est
+   refusée, cliquer sur « Terminé ». Puis, sous macOS 15 Sequoia ou plus
+   récent : Réglages Système › Confidentialité et sécurité › « Ouvrir
+   quand même » ; sous macOS 10.15 à 14 : clic droit (ou Ctrl-clic) sur
+   TWIST Console › Ouvrir, puis Ouvrir. Si macOS dit que l'application
+   « est endommagée » : dans le Terminal,
+   xattr -dr com.apple.quarantine "/Applications/TWIST Console.app".
 3. Au premier démarrage de la réception, macOS demande l'accès au
    micro (l'entrée audio) : répondre OK. Sinon, rien n'est reçu ; à
    corriger dans Préférences Système › Sécurité et confidentialité ›
