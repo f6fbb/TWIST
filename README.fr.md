@@ -2,6 +2,8 @@
 
 *[English](README.md) · Français*
 
+Par **Jean-Paul Roubelat, F6FBB** ([GiPe66](https://github.com/GiPe66)).
+
 Balises pour signaux faibles en VHF/UHF/SHF : les modes de balise en
 tout ou rien (OOK) **TWIST**, et **TWIST Console**, une application de
 bureau pour les recevoir et les émettre, avec **OPERA** et **PI4**.
@@ -192,7 +194,7 @@ Pour vérifier un téléchargement : `shasum -a 256 TWIST-Console-<version>-mac-
 
 ## Licence et crédits
 
-GNU GPL v3 (voir [`LICENSE`](LICENSE)). OPERA est le mode de balise
+Copyright © 2026 Jean-Paul Roubelat (F6FBB). GNU GPL v3 (voir [`LICENSE`](LICENSE)). OPERA est le mode de balise
 d'EA5HVK ; la chaîne de codage classique vient des sources GPL de F4GCB
 et 7L1RLL. Le PI4 est le mode d'OZ2M, son décodeur d'après le JT4 de
 WSJT-X (K1JT). Voir [`CREDITS.md`](CREDITS.md).

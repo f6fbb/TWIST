@@ -2,6 +2,8 @@
 
 *English · [Français](README.fr.md)*
 
+By **Jean-Paul Roubelat, F6FBB** ([GiPe66](https://github.com/GiPe66)).
+
 Weak-signal beacons for VHF/UHF/SHF: the **TWIST** on/off-keyed (OOK)
 beacon modes, and **TWIST Console**, a desktop application to receive
 and transmit them, together with **OPERA** and **PI4**.
@@ -185,7 +187,7 @@ To check a download: `shasum -a 256 TWIST-Console-<version>-mac-intel.dmg`.
 
 ## Licence and credits
 
-GNU GPL v3 (see [`LICENSE`](LICENSE)). OPERA is the beacon mode of
+Copyright © 2026 Jean-Paul Roubelat (F6FBB). GNU GPL v3 (see [`LICENSE`](LICENSE)). OPERA is the beacon mode of
 EA5HVK; the classic coding chain comes from the GPL sources of F4GCB
 and 7L1RLL. PI4 is the mode of OZ2M, its decoder after JT4 of WSJT-X
 (K1JT). See [`CREDITS.md`](CREDITS.md).
