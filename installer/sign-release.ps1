@@ -103,8 +103,9 @@ if ($DryRun) {
 
 # --- back into the Release: the installers first, latest.json last
 Step 'Upload'
-$files = $entries | ForEach-Object { Join-Path $work $_.file }
-gh release upload $Tag -R $Repo --clobber @files
+# always an array (one installer alone would be a string, given character by character)
+$files = @($entries | ForEach-Object { Join-Path $work $_.file })
+gh release upload $Tag -R $Repo --clobber $files
 if ($LASTEXITCODE) { throw 'gh release upload failed (installers)' }
 gh release upload $Tag -R $Repo --clobber $jsonPath
 if ($LASTEXITCODE) { throw 'gh release upload failed (latest.json)' }
