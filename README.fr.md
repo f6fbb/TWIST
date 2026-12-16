@@ -40,9 +40,11 @@ quoi l'installer :
 
 Les décodeurs `twistd`, `operad` et `pi4d` sont fournis avec
 l'installation Windows (dossier `outils`) et compilés par `make` sous
-Linux et macOS. Les programmes ne sont pas encore signés : Windows et
-macOS demandent une confirmation la première fois, voir
-[Installer les programmes non signés](#installer-les-programmes-non-signés).
+Linux et macOS. L'installation Windows est signée (*Open Source
+Developer Jean-Paul Roubelat*, Certum) ; l'application macOS ne l'est
+pas. Windows peut encore prévenir la première fois, et macOS demande
+d'autoriser l'application, voir
+[Avertissements de sécurité à l'installation](#avertissements-de-sécurité-à-linstallation).
 
 ## TWIST Console
 
@@ -126,39 +128,44 @@ mingw-w64-ucrt-x86_64-fftw mingw-w64-ucrt-x86_64-portaudio make`, puis
 [`docs/WINDOWS.md`](docs/WINDOWS.md). La CI construit l'installation
 de TWIST Console ; chaque version publiée la contient.
 
-## Installer les programmes non signés
+## Avertissements de sécurité à l'installation
 
-Les versions publiées jusqu'ici ne sont pas signées par un certificat
-de signature de code (un certificat pour les installations Windows est
-en cours d'obtention ; il n'y en a pas pour macOS). Windows et macOS
-préviennent donc avant de les lancer la première fois. Ne le téléchargez que depuis
-les [versions publiées](https://github.com/f6fbb/TWIST/releases) de ce
+Ne téléchargez TWIST Console que depuis les
+[versions publiées](https://github.com/f6fbb/TWIST/releases) de ce
 dépôt ; chaque fichier y montre son empreinte `sha256`.
 
 ### Windows
+
+L'installation est signée par un certificat de signature de code
+délivré par Certum à **Open Source Developer Jean-Paul Roubelat** (à
+partir de la version 1.0.0-rc.1) : clic droit sur le fichier ›
+Propriétés › **Signatures numériques** le montre. Windows juge un
+nouveau certificat sur sa réputation, qui se construit au fil des
+téléchargements des installations signées : pendant les premières
+versions, il peut encore prévenir.
 
 1. **Le navigateur** peut dire que le fichier « n'est pas couramment
    téléchargé » :
    - Edge : les **…** à côté du fichier › **Conserver**, puis **Afficher
      plus** › **Conserver quand même** ;
    - Chrome, Firefox : **Conserver**.
-2. **SmartScreen** affiche « Windows a protégé votre ordinateur »
-   (éditeur : *Éditeur inconnu*) : **Informations complémentaires**,
-   puis **Exécuter quand même**.
-   Ou avant de le lancer : clic droit sur le fichier › **Propriétés** ›
-   cocher **Débloquer** › OK ; l'installation démarre alors sans cette
-   fenêtre.
+2. **SmartScreen** peut afficher « Windows a protégé votre ordinateur » :
+   vérifier que l'éditeur affiché est *Open Source Developer Jean-Paul
+   Roubelat*, puis **Informations complémentaires** › **Exécuter quand
+   même**.
 3. **Contrôle intelligent des applications** (Windows 11 ; « Le Contrôle
    intelligent des applications a bloqué une application potentiellement
-   dangereuse », sans bouton *Exécuter quand même*) : il bloque tout
-   programme non signé. Le seul moyen est de le désactiver : Sécurité
-   Windows › Contrôle des applications et du navigateur › Paramètres du
-   contrôle intelligent des applications › **Désactivé**. Sur certaines
-   versions de Windows, on ne peut plus le réactiver sans réinstaller
-   Windows : à décider en connaissance de cause.
+   dangereuse », sans bouton *Exécuter quand même*) : il bloque les
+   programmes qu'il ne connaît pas encore, et les programmes contenus
+   dans l'installation (`Twist.exe`, les décodeurs) ne sont pas encore
+   signés. Le seul moyen est de le désactiver : Sécurité Windows ›
+   Contrôle des applications et du navigateur › Paramètres du contrôle
+   intelligent des applications › **Désactivé**. Sur certaines versions
+   de Windows, on ne peut plus le réactiver sans réinstaller Windows : à
+   décider en connaissance de cause.
 4. Si un **antivirus** met l'installation ou `Twist.exe` en quarantaine
-   (une fausse alerte, rare mais possible avec un programme non signé),
-   le restaurer et ajouter une exception, ou nous le signaler.
+   (une fausse alerte), la restaurer et ajouter une exception, ou nous
+   le signaler.
 
 Les mises à jour proposées par le programme lui-même (bouton
 *Installer*) ne redemandent rien.
@@ -171,6 +178,10 @@ Get-FileHash .\TWIST-Console-<version>-setup.exe
 ```
 
 ### macOS
+
+L'application n'est pas signée par Apple (il faudrait pour cela un
+compte développeur Apple) : macOS refuse sa première ouverture tant
+qu'elle n'est pas autorisée.
 
 1. Ouvrir le `.dmg` et glisser TWIST Console dans Applications.
 2. La première ouverture est refusée (« Apple n'a pas pu vérifier… ») :

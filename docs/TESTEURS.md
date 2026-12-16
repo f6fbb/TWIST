@@ -14,12 +14,14 @@ Installation
 ------------
 
 1. Lancer TWIST-Console-<version>-setup.exe. Windows 10 ou 11, 64 bits.
-   Le programme n'est pas signé : si le navigateur dit que le fichier
-   « n'est pas couramment téléchargé », choisir « Conserver » ; si
-   Windows SmartScreen affiche « Windows a protégé votre ordinateur »,
-   cliquer sur « Informations complémentaires » puis « Exécuter quand
-   même ». Le cas du Contrôle intelligent des applications (Windows 11)
-   et des antivirus : README, « Installer les programmes non signés ».
+   L'installation est signée (Open Source Developer Jean-Paul Roubelat),
+   mais Windows peut encore prévenir pendant les premières versions : si
+   le navigateur dit que le fichier « n'est pas couramment téléchargé »,
+   choisir « Conserver » ; si Windows SmartScreen affiche « Windows a
+   protégé votre ordinateur », vérifier l'éditeur puis cliquer sur
+   « Informations complémentaires » et « Exécuter quand même ». Le cas
+   du Contrôle intelligent des applications (Windows 11) et des
+   antivirus : README, « Avertissements de sécurité à l'installation ».
 2. L'installation se fait pour votre compte, sans droits administrateur
    (ou pour tous les utilisateurs si vous le choisissez).
 3. Menu Démarrer › TWIST Console. Si la fenêtre reste vide ou noire (pilote
