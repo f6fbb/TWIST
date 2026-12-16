@@ -39,9 +39,9 @@ installation needed). The Linux job publishes **twist-app-screenshots**.
 
 The CI builds `TWIST-Console-<version>-setup.exe` (artifact
 `twist-console-setup`) with Inno Setup from `installer/twist-console.iss`; the
-guide for the testers is `docs/TESTEURS.md`. The program is not signed:
-SmartScreen asks for confirmation ("Informations complémentaires" ›
-"Exécuter quand même").
+guide for the testers is `docs/TESTEURS.md`. The installer is signed by
+hand after the Release, with the Certum certificate
+(`installer/sign-release.ps1`, `docs/SIGNING.md`).
 
 ## Optional protocols
 

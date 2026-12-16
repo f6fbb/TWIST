@@ -13,7 +13,7 @@
 #   MacOS/            also the user's guide (PDF, Word) and the testers' guide
 #   Resources/        icon
 # Signed "ad hoc" only (no Apple developer certificate): to be
-# allowed the first time (README, Installing the unsigned programs).
+# allowed the first time (README, Security warnings at installation).
 set -euo pipefail
 DEPS=$(cd "$1" && pwd)
 VER=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' app/Twist.App/Twist.App.csproj | head -1)
