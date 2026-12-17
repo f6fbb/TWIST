@@ -138,22 +138,34 @@ jobs:
           deb=$(ls dist/TWIST-Console-*-linux-amd64.deb)
           for img in ubuntu:22.04 ubuntu:24.04 debian:12 debian:13; do
             echo "::group::$img"
-            # (the application: Xvfb and it started here, still running
-            # after 25 s, then stopped; timeout: no container longer than 10 min)
+            # (the application: Xvfb and it started here; its main window
+            # within 60 s, then stopped; timeout: no container longer than 10 min)
             timeout 600 docker run --rm -v "$PWD:/w" -w /w -e DEBIAN_FRONTEND=noninteractive "$img" bash -ec "
               apt-get -qq update
               apt-get -qq install -y ./$deb xvfb >/dev/null
               dpkg -s twist-console | grep -E '^(Status|Version)'
               test -x /usr/bin/twist-console && test -f /usr/share/applications/twist-console.desktop
               /opt/twist-console/outils/operad -T 120000 tests/real/f5zzo.wav | grep F5ZZO
-              Xvfb :99 -screen 0 1280x900x24 >/dev/null 2>&1 &
-              sleep 2
-              DISPLAY=:99 twist-console >/dev/null 2>&1 &
+              Xvfb :99 -screen 0 1280x900x24 >/tmp/xvfb.log 2>&1 &
+              sleep 3
+              DISPLAY=:99 twist-console >/tmp/app.log 2>&1 &
               app=\$!
-              sleep 25
-              grep -E 'loaded|main window' ~/.local/share/TWIST/twist-error.log || true
-              kill -0 \$app || { echo 'TWIST Console ended instead of running'; cat ~/.local/share/TWIST/twist-error.log; exit 1; }
-              grep -q 'main window created' ~/.local/share/TWIST/twist-error.log
+              log=~/.local/share/TWIST/twist-error.log
+              for t in \$(seq 1 60); do
+                grep -q 'main window created' \$log 2>/dev/null && break
+                kill -0 \$app 2>/dev/null || break
+                sleep 1
+              done
+              grep -E 'loaded|main window' \$log 2>/dev/null || true
+              if ! grep -q 'main window created' \$log 2>/dev/null; then
+                echo \"TWIST Console: no main window after \$t s\"
+                kill -0 \$app 2>/dev/null && echo '(still running)' || echo '(ended)'
+                echo '--- its output'; tail -n 40 /tmp/app.log
+                echo '--- its log'; cat \$log 2>/dev/null
+                echo '--- Xvfb'; tail -n 10 /tmp/xvfb.log; pgrep -a Xvfb || echo 'Xvfb not running'
+                exit 1
+              fi
+              echo \"main window after \$t s\"
               kill \$app; sleep 1; kill -9 \$app 2>/dev/null || true
               apt-get -qq remove -y twist-console >/dev/null
               test ! -e /opt/twist-console && test ! -e /usr/bin/twist-console
