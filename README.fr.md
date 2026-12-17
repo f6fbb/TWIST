@@ -91,7 +91,7 @@ $ pi4d -T 120000 pi4.wav
 120000 -11  1.4  798 : F5ZZO
 ```
 
-`-h` donne les options de chacun. Détails :
+`-h` donne les options de chacun. Chaque décodeur a sa propre version, changée seulement quand il change (`-V` ; `-v` affiche aussi la version de TWIST Console qui l'accompagne). Détails :
 [`docs/RECEIVER.md`](docs/RECEIVER.md) (en anglais).
 
 ## Contenu

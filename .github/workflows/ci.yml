@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0       # the tags: tools/check-versions.sh compares with the last Release
       # (the runners' Ubuntu mirror, azure.archive.ubuntu.com, can fail to
       # resolve for a while - 2026-11-11: an hour: retried, then the main
       # Ubuntu archive instead)
@@ -30,6 +32,10 @@ jobs:
           exit 1
       - name: Build
         run: make
+      # each decoder changed since the last Release has a new version
+      # (cli/versions.h): a warning on the run otherwise, not an error
+      - name: Decoder versions
+        run: tools/check-versions.sh
       - name: Test
         run: |
           set +e

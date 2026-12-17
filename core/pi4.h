@@ -21,14 +21,6 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-/* pi4d project version - see CHANGELOG.md for history.
- * Increment on every notable change (new feature, sensitivity/
- * accuracy fix, API change between modules). */
-#define PI4D_VERSION "1.6.0"
-
-/* Build/deployment identification string, printed by `pi4d -v`. */
-#define PI4D_BUILD_INFO "F6FBB 2026"
-
 /* -------------------------------------------------------------- */
 /* Message and error-correcting code sizing                        */
 /* -------------------------------------------------------------- */
