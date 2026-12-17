@@ -34,3 +34,5 @@ bindings/csharp/**/obj/
 # .NET build outputs
 app/**/bin/
 app/**/obj/
+# packages (installer/linux/build-tar.sh)
+/dist/

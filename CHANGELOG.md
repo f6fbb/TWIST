@@ -14,6 +14,13 @@ The first stable version of TWIST Console: the release candidate
   Jean-Paul Roubelat* (Certum); Windows SmartScreen may still warn
   during the first versions, until the certificate has a reputation.
   macOS: not signed by Apple.
+- Linux (x86-64): an archive `TWIST-Console-<version>-linux-x64.tar.gz`
+  in each Release, the application with .NET, the libraries and the
+  decoders; `install.sh` installs it for the user (menu entry,
+  `twist-console` command) or for all (`sudo`), tells which system
+  packages are missing (FFTW, PortAudio, ICU, Hamlib) and removes it
+  (`--uninstall`). Built on Ubuntu 22.04: runs on Ubuntu 22.04, Debian
+  12 and later.
 - README (en, fr): "Security warnings at installation", what to do with
   the browser, SmartScreen, Smart App Control, antivirus, macOS; the
   author's name.

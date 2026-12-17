@@ -129,7 +129,7 @@ const intro = [
   B('conserver les enregistrements (WAV) des passes qui ont décodé et les relire ;'),
   B('émettre une balise : une séquence de trames, de porteuses et de pauses, une fois ou en cycle à heure fixe ;'),
   B('piloter le transceiver par Hamlib : fréquence lue par CAT, commutation émission / réception (PTT).'),
-  P('Le programme fonctionne sous Windows 10 et 11 (64 bits) et sur les Mac à processeur Intel depuis macOS 10.15 (Catalina). Les heures sont toujours en UTC ; l\'horloge de l\'ordinateur doit être synchronisée (à la seconde près) pour que les heures des trames et le départ des émissions soient justes.'),
+  P('Le programme fonctionne sous Windows 10 et 11 (64 bits), sur les Mac à processeur Intel depuis macOS 10.15 (Catalina) et sous Linux (x86-64). Les heures sont toujours en UTC ; l\'horloge de l\'ordinateur doit être synchronisée (à la seconde près) pour que les heures des trames et le départ des émissions soient justes.'),
   H2('Comment se fait le décodage'),
   P('Toutes les **3 secondes** (une « passe »), le programme analyse les **45 dernières secondes** d\'audio dans la zone de recherche (par défaut **1500 ± 200 Hz**). Une trame est donc décodée quelques secondes après sa fin. Une même trame vue par plusieurs passes n\'est affichée qu\'une fois : même protocole, même indicatif, heure de début à moins de 5 s. Pendant qu\'une trame arrive, le waterfall et l\'en-tête de la liste des spots signalent « réception en cours ».'),
 ];
@@ -155,12 +155,20 @@ const install = [
     'Au premier démarrage de la réception, macOS demande l\'**accès au micro** (c\'est ainsi que macOS appelle toute entrée audio) : répondre OK. Sans cet accès, rien n\'est reçu ; il se rétablit dans Préférences Système › Sécurité et confidentialité › Confidentialité › Micro.',
   ]),
   P('Sous Catalina et les versions plus anciennes, l\'affichage se fait par le processeur : beaucoup de ces Mac n\'ont pas l\'accélération graphique des macOS récents. rigctld et rigctl (Hamlib) sont fournis dans l\'application.'),
+  H2('Linux'),
+  P('Version pour PC 64 bits (x86-64) : Ubuntu 22.04, Debian 12, Linux Mint 21 ou plus récents, et les autres distributions de la même époque.'),
+  ...N([
+    'Extraire l\'archive : `tar xzf TWIST-Console-' + VERSION + '-linux-x64.tar.gz`, puis `cd TWIST-Console-' + VERSION + '-linux-x64`.',
+    'Installer : `./install.sh` pour soi seul (sans droits root), ou `sudo ./install.sh` pour tous les utilisateurs. TWIST Console apparaît dans le menu (Radioamateurs, ou Son et vidéo) et se lance aussi par la commande `twist-console`.',
+    'install.sh vérifie ce que le programme demande au système (FFTW, PortAudio, ICU, et rigctld de Hamlib pour piloter la radio) et donne la commande qui installe ce qui manque, par exemple sous Debian ou Ubuntu : `sudo apt install libfftw3-double3 libportaudio2 libhamlib-utils`.',
+  ]),
+  P('Une nouvelle version s\'installe de la même façon, par-dessus : les réglages et le journal sont gardés. Le programme signale les nouvelles versions et ouvre leur page. `./install.sh --uninstall` désinstalle (avec sudo si installé ainsi). Les décodeurs twistd, operad et pi4d sont dans le dossier `outils` de l\'installation.'),
   H2('Où sont les fichiers'),
-  table([['Contenu', 3000], ['Windows', 3319], ['Mac', 3319]], [
-    ['Réglages (twist.json)', '%APPDATA%\\TWIST', 'chemin affiché en bas de la fenêtre Réglages'],
-    ['Journal CSV des spots', 'Documents\\TWIST', 'Documents/TWIST'],
-    ['WAV conservés', 'Documents\\TWIST\\wav', 'Documents/TWIST/wav'],
-    ['Erreurs du programme (twist-error.log)', '%LOCALAPPDATA%\\TWIST', '~/Library/Application Support/TWIST'],
+  table([['Contenu', 2500], ['Windows', 2380], ['Mac', 2380], ['Linux', 2378]], [
+    ['Réglages (twist.json)', '%APPDATA%\\TWIST', 'chemin affiché en bas de la fenêtre Réglages', '~/.config/TWIST'],
+    ['Journal CSV des spots', 'Documents\\TWIST', 'Documents/TWIST', 'Documents/TWIST'],
+    ['WAV conservés', 'Documents\\TWIST\\wav', 'Documents/TWIST/wav', 'Documents/TWIST/wav'],
+    ['Erreurs du programme (twist-error.log)', '%LOCALAPPDATA%\\TWIST', '~/Library/Application Support/TWIST', '~/.local/share/TWIST'],
   ]),
   P('Le dossier du journal se change dans Réglages › Rapports ; les WAV sont toujours dans son sous-dossier `wav`.', { spacing: { before: 120, after: 120 } }),
 ];
