@@ -4,6 +4,27 @@ TWIST Console and its libraries have one version number. Each version
 has its section below, `## [version] - date`: the CI takes it as the
 text of the Release and of the update offered by the program.
 
+## [1.0.0] - 2026-12-17
+
+The first stable version of TWIST Console: the release candidate
+1.0.0-rc.1 unchanged, without a reported problem.
+
+### Distribution
+- Windows: the installers are signed, certificate *Open Source Developer
+  Jean-Paul Roubelat* (Certum); Windows SmartScreen may still warn
+  during the first versions, until the certificate has a reputation.
+  macOS: not signed by Apple.
+- Linux (x86-64): an archive `TWIST-Console-<version>-linux-x64.tar.gz`
+  in each Release, the application with .NET, the libraries and the
+  decoders; `install.sh` installs it for the user (menu entry,
+  `twist-console` command) or for all (`sudo`), tells which system
+  packages are missing (FFTW, PortAudio, ICU, Hamlib) and removes it
+  (`--uninstall`). Built on Ubuntu 22.04: runs on Ubuntu 22.04, Debian
+  12 and later.
+- README (en, fr): "Security warnings at installation", what to do with
+  the browser, SmartScreen, Smart App Control, antivirus, macOS; the
+  author's name.
+
 ## [1.0.0-rc.1] - 2026-11-27
 
 The first public version of TWIST Console, after the private test

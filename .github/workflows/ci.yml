@@ -72,6 +72,67 @@ jobs:
           path: screenshots/
           retention-days: 3
 
+  # The Linux package: TWIST-Console-<version>-linux-x64.tar.gz
+  # (installer/linux/build-tar.sh), built on the oldest supported Ubuntu
+  # so that its programs run on the distributions of the last years too
+  # (glibc 2.35: Ubuntu 22.04, Debian 12, Mint 21...); tried here (an
+  # installation by install.sh, a decoder, the application started), then
+  # added to the Release
+  linux-package:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write          # the Release of a version tag
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install FFTW, PortAudio
+        run: |
+          pkgs="libfftw3-dev portaudio19-dev pkg-config xvfb"
+          for i in 1 2 3; do
+            if sudo apt-get -o Acquire::Retries=3 update && sudo apt-get -o Acquire::Retries=3 install -y $pkgs; then exit 0; fi
+            echo "apt failed (try $i): the main Ubuntu archive instead of the runners' mirror"
+            sudo sed -i 's#azure\.archive\.ubuntu\.com#archive.ubuntu.com#g' /etc/apt/apt-mirrors.txt /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
+            sleep 20
+          done
+          exit 1
+      - name: Build
+        run: make
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Package
+        run: bash installer/linux/build-tar.sh
+      - name: Try it (install.sh, a decoder, the application started)
+        run: |
+          set -e
+          tgz=$(ls dist/TWIST-Console-*-linux-x64.tar.gz)
+          mkdir -p /tmp/try && tar -C /tmp/try -xzf "$tgz"
+          (cd /tmp/try/TWIST-Console-*-linux-x64 && ./install.sh)
+          app=$HOME/.local/share/twist-console
+          test -x "$HOME/.local/bin/twist-console"
+          test -f "$HOME/.local/share/applications/twist-console.desktop"
+          "$app/outils/operad" -T 120000 tests/real/f5zzo.wav | tee operad.log
+          grep -q "F5ZZO" operad.log
+          # the window open for 25 s: timeout ends it (124); any other end
+          # is a failure, the log tells why
+          rc=0; timeout 25 xvfb-run -a "$HOME/.local/bin/twist-console" > app.log 2>&1 || rc=$?
+          cat app.log; cat "$HOME/.local/share/TWIST/twist-error.log" 2>/dev/null || true
+          [ $rc -eq 124 ] || { echo "::error title=Linux package::TWIST Console ended ($rc) instead of running"; exit 1; }
+          grep -q "main window created" "$HOME/.local/share/TWIST/twist-error.log"
+          (cd "$app" && ./install.sh --uninstall)
+          test ! -e "$app"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'release'
+        continue-on-error: true
+        with:
+          name: twist-console-linux
+          path: dist/*.tar.gz
+          retention-days: 3
+      - name: Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/*.tar.gz --clobber
+
   windows:
     runs-on: windows-latest
     permissions:

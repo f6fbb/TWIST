@@ -22,7 +22,7 @@ extern "C" {
 #define TWL_CORE_API_VERSION 1
 
 TWL_API int         twl_api_version(void);
-TWL_API const char *twl_version(void);      /* "1.0.0-rc.1"                  */
+TWL_API const char *twl_version(void);      /* "1.0.0"                       */
 
 /* Duration of one chip of the OOK frames, s (0.128). */
 TWL_API double twl_chip_seconds(void);

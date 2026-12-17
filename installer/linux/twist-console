@@ -1,0 +1,5 @@
+#!/bin/sh
+# twist-console - starts TWIST Console from its folder (where this script
+# is, links followed: ~/.local/bin/twist-console points here)
+here=$(dirname "$(readlink -f "$0")")
+exec "$here/Twist" "$@"

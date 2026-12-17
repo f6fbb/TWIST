@@ -1,0 +1,63 @@
+TWIST Console pour Linux (x86-64)                       English below
+=================================
+
+Installation
+------------
+1. Extraire l'archive :
+       tar xzf TWIST-Console-<version>-linux-x64.tar.gz
+       cd TWIST-Console-<version>-linux-x64
+2. Installer :
+       ./install.sh          pour vous seul (sans droits root) ;
+       sudo ./install.sh     pour tous les utilisateurs (/opt/twist-console).
+   TWIST Console apparaît dans le menu (Radioamateurs / Son et vidéo) et
+   se lance aussi par la commande twist-console.
+3. install.sh vérifie ce que le programme demande au système (FFTW,
+   PortAudio, ICU, et rigctld de Hamlib pour piloter la radio) et donne
+   la commande qui installe ce qui manque, par exemple sous Debian ou
+   Ubuntu :
+       sudo apt install libfftw3-double3 libportaudio2 libhamlib-utils
+
+Une nouvelle version s'installe de la même façon, par-dessus : les
+réglages (~/.config/TWIST) et le journal (~/Documents/TWIST) sont gardés.
+Le programme signale les nouvelles versions et ouvre leur page.
+Désinstaller : ./install.sh --uninstall (avec sudo si installé ainsi).
+
+Sans installer : ./twist-console depuis ce dossier.
+
+Les décodeurs en ligne de commande (fichiers WAV) sont dans outils/ :
+twistd (TWIST), operad (OPERA), pi4d (PI4) ; -h donne leurs options.
+
+Guide de l'utilisateur : TWIST-Console-Guide-utilisateur.pdf.
+Sources, questions : https://github.com/f6fbb/TWIST
+
+
+TWIST Console for Linux (x86-64)
+================================
+
+Installation
+------------
+1. Extract the archive:
+       tar xzf TWIST-Console-<version>-linux-x64.tar.gz
+       cd TWIST-Console-<version>-linux-x64
+2. Install:
+       ./install.sh          for you only (no root rights);
+       sudo ./install.sh     for all the users (/opt/twist-console).
+   TWIST Console shows in the menu (Ham Radio / Sound & Video) and also
+   starts with the command twist-console.
+3. install.sh checks what the program needs from the system (FFTW,
+   PortAudio, ICU, and Hamlib's rigctld to drive the radio) and gives
+   the command that installs what is missing, e.g. on Debian or Ubuntu:
+       sudo apt install libfftw3-double3 libportaudio2 libhamlib-utils
+
+A new version installs the same way, over the old one: the settings
+(~/.config/TWIST) and the journal (~/Documents/TWIST) are kept. The
+program tells of new versions and opens their page.
+Uninstall: ./install.sh --uninstall (with sudo if installed so).
+
+Without installing: ./twist-console from this folder.
+
+The command-line decoders (WAV files) are in outils/: twistd (TWIST),
+operad (OPERA), pi4d (PI4); -h lists their options.
+
+User's guide (French): TWIST-Console-Guide-utilisateur.pdf.
+Sources, questions: https://github.com/f6fbb/TWIST

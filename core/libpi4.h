@@ -23,7 +23,7 @@ extern "C" {
 #define PI4L_API_VERSION 1
 
 TWL_API int         pi4l_api_version(void);
-TWL_API const char *pi4l_version(void);          /* "1.0.0-rc.1" */
+TWL_API const char *pi4l_version(void);          /* "1.0.0" */
 
 /* The default settings (all of twl_settings_t, the same for every
  * library: one settings structure can be given to all three). */

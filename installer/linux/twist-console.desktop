@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=TWIST Console
+GenericName=Weak-signal beacons (TWIST, OPERA, PI4)
+GenericName[fr]=Balises signaux faibles (TWIST, OPERA, PI4)
+Comment=Receive and transmit TWIST, OPERA and PI4 beacons
+Comment[fr]=Recevoir et émettre les balises TWIST, OPERA et PI4
+Exec=@EXEC@
+Icon=twist-console
+Terminal=false
+Categories=HamRadio;AudioVideo;Audio;
+Keywords=ham;radio;beacon;OPERA;PI4;TWIST;balise;
+StartupWMClass=Twist

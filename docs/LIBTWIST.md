@@ -51,7 +51,7 @@ C#: [`bindings/csharp/LibTwist.cs`](../bindings/csharp/LibTwist.cs).
   `TWT_API_VERSION`, `TWCL_API_VERSION`, `PI4L_API_VERSION`, now 1),
   bumped whenever a structure or a signature changes; the C# side
   checks them. All four give the same version of TWIST Console
-  (`twl_version()`, "1.0.0-rc.1").
+  (`twl_version()`, "1.0.0").
 
 ## API
 
