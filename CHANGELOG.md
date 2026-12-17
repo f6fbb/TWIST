@@ -10,6 +10,16 @@ Release.
 
 ## [Unreleased]
 
+### Distribution
+- Linux: a Debian/Ubuntu package, `TWIST-Console-<version>-linux-amd64.deb`,
+  in each Release (Ubuntu 22.04, Debian 12, Mint 21 and later): `sudo
+  apt install ./TWIST-Console-<version>-linux-amd64.deb` installs it with
+  its dependencies (FFTW, PortAudio, ICU; Hamlib recommended), in
+  /opt/twist-console, with the `twist-console` command and the menu
+  entry; `sudo apt remove twist-console` removes it. The .tar.gz stays,
+  for the other distributions. Tried by the CI on clean Ubuntu 22.04,
+  24.04, Debian 12 and 13.
+
 ### Decoders
 - Each command-line decoder has its own version, raised only when it
   changes (cli/versions.h): twistd 1.0.1, operad 1.0.1, pi4d 1.6.0 (its
