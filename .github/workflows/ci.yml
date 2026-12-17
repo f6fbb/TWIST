@@ -138,15 +138,23 @@ jobs:
           deb=$(ls dist/TWIST-Console-*-linux-amd64.deb)
           for img in ubuntu:22.04 ubuntu:24.04 debian:12 debian:13; do
             echo "::group::$img"
-            docker run --rm -v "$PWD:/w" -w /w -e DEBIAN_FRONTEND=noninteractive "$img" bash -ec "
+            # (the application: Xvfb and it started here, still running
+            # after 25 s, then stopped; timeout: no container longer than 10 min)
+            timeout 600 docker run --rm -v "$PWD:/w" -w /w -e DEBIAN_FRONTEND=noninteractive "$img" bash -ec "
               apt-get -qq update
-              apt-get -qq install -y ./$deb xvfb xauth >/dev/null
+              apt-get -qq install -y ./$deb xvfb >/dev/null
               dpkg -s twist-console | grep -E '^(Status|Version)'
               test -x /usr/bin/twist-console && test -f /usr/share/applications/twist-console.desktop
               /opt/twist-console/outils/operad -T 120000 tests/real/f5zzo.wav | grep F5ZZO
-              rc=0; timeout 25 xvfb-run -a twist-console >/dev/null 2>&1 || rc=\$?
+              Xvfb :99 -screen 0 1280x900x24 >/dev/null 2>&1 &
+              sleep 2
+              DISPLAY=:99 twist-console >/dev/null 2>&1 &
+              app=\$!
+              sleep 25
               grep -E 'loaded|main window' ~/.local/share/TWIST/twist-error.log || true
-              [ \$rc -eq 124 ] || { echo 'TWIST Console ended ('\$rc') instead of running'; cat ~/.local/share/TWIST/twist-error.log; exit 1; }
+              kill -0 \$app || { echo 'TWIST Console ended instead of running'; cat ~/.local/share/TWIST/twist-error.log; exit 1; }
+              grep -q 'main window created' ~/.local/share/TWIST/twist-error.log
+              kill \$app; sleep 1; kill -9 \$app 2>/dev/null || true
               apt-get -qq remove -y twist-console >/dev/null
               test ! -e /opt/twist-console && test ! -e /usr/bin/twist-console
               echo 'OK'
