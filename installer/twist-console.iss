@@ -1,7 +1,7 @@
 ; TWIST Console installer for Windows (Inno Setup 6).
 ;
 ; Built by the CI (windows job) from the published application:
-;   iscc /DAppVersion=1.0.0-rc.1 /DNumVersion=1.0.0 /DSrc=<dist> installer\twist-console.iss
+;   iscc /DAppVersion=1.0.0 /DNumVersion=1.0.0 /DSrc=<dist> installer\twist-console.iss
 ; with in <dist>:
 ;   app\        Twist.exe (self-contained), libtwcore.dll, libtwist.dll,
 ;               libopera.dll, libpi4.dll and their DLLs, hamlib\
