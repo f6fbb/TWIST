@@ -157,12 +157,19 @@ const install = [
   P('Sous Catalina et les versions plus anciennes, l\'affichage se fait par le processeur : beaucoup de ces Mac n\'ont pas l\'accélération graphique des macOS récents. rigctld et rigctl (Hamlib) sont fournis dans l\'application.'),
   H2('Linux'),
   P('Version pour PC 64 bits (x86-64) : Ubuntu 22.04, Debian 12, Linux Mint 21 ou plus récents, et les autres distributions de la même époque.'),
+  P('**Debian, Ubuntu, Mint** et leurs dérivées : le paquet **TWIST-Console-' + VERSION + '-linux-amd64.deb**.'),
+  ...N([
+    'Dans le dossier où il a été téléchargé : `sudo apt install ./TWIST-Console-' + VERSION + '-linux-amd64.deb` (le `./` est nécessaire). apt installe aussi ce que le programme demande au système (FFTW, PortAudio, ICU) et, sauf réglage contraire d\'apt, Hamlib (rigctld), recommandé pour piloter la radio.',
+    'TWIST Console apparaît dans le menu (Radioamateurs, ou Son et vidéo) et se lance aussi par la commande `twist-console`.',
+  ]),
+  P('Une nouvelle version s\'installe par la même commande, par-dessus ; `sudo apt remove twist-console` désinstalle. Les réglages et le journal sont gardés dans les deux cas.'),
+  P('**Autres distributions** : l\'archive **TWIST-Console-' + VERSION + '-linux-x64.tar.gz**.'),
   ...N([
     'Extraire l\'archive : `tar xzf TWIST-Console-' + VERSION + '-linux-x64.tar.gz`, puis `cd TWIST-Console-' + VERSION + '-linux-x64`.',
-    'Installer : `./install.sh` pour soi seul (sans droits root), ou `sudo ./install.sh` pour tous les utilisateurs. TWIST Console apparaît dans le menu (Radioamateurs, ou Son et vidéo) et se lance aussi par la commande `twist-console`.',
-    'install.sh vérifie ce que le programme demande au système (FFTW, PortAudio, ICU, et rigctld de Hamlib pour piloter la radio) et donne la commande qui installe ce qui manque, par exemple sous Debian ou Ubuntu : `sudo apt install libfftw3-double3 libportaudio2 libhamlib-utils`.',
+    'Installer : `./install.sh` pour soi seul (sans droits root), ou `sudo ./install.sh` pour tous les utilisateurs.',
+    'install.sh vérifie ce que le programme demande au système (FFTW, PortAudio, ICU, et rigctld de Hamlib) et donne la commande qui installe ce qui manque. `./install.sh --uninstall` désinstalle.',
   ]),
-  P('Une nouvelle version s\'installe de la même façon, par-dessus : les réglages et le journal sont gardés. Le programme signale les nouvelles versions et ouvre leur page. `./install.sh --uninstall` désinstalle (avec sudo si installé ainsi). Les décodeurs twistd, operad et pi4d sont dans le dossier `outils` de l\'installation.'),
+  P('Le programme signale les nouvelles versions et ouvre leur page. Les décodeurs twistd, operad et pi4d sont dans le dossier `outils` de l\'installation (`/opt/twist-console/outils` avec le paquet .deb).'),
   H2('Où sont les fichiers'),
   table([['Contenu', 2500], ['Windows', 2380], ['Mac', 2380], ['Linux', 2378]], [
     ['Réglages (twist.json)', '%APPDATA%\\TWIST', 'chemin affiché en bas de la fenêtre Réglages', '~/.config/TWIST'],

@@ -35,10 +35,11 @@ install:
 |---|---|
 | **Windows** 10 / 11 (64 bits) | `TWIST-Console-<version>-setup.exe`: the application, its libraries, Hamlib and the decoders, no administrator rights needed. Afterwards the program offers the new versions itself. |
 | **macOS** 10.15 or later (Intel; on Apple Silicon through Rosetta 2, not tested yet) | `TWIST-Console-<version>-mac-intel.dmg`: drag TWIST Console into Applications; the first time, allow it to open (see below). |
-| **Linux** (x86-64; Ubuntu 22.04, Debian 12 or later) | `TWIST-Console-<version>-linux-x64.tar.gz`: extract it, then `./install.sh` (menu entry and `twist-console` command, no root rights needed); it tells which system packages are missing (FFTW, PortAudio, Hamlib) and how to install them. Or built from the sources, see [Build](#build). |
+| **Linux** Debian, Ubuntu, Mint… (x86-64; Ubuntu 22.04, Debian 12 or later) | `TWIST-Console-<version>-linux-amd64.deb`: `sudo apt install ./TWIST-Console-<version>-linux-amd64.deb` installs it with what it needs (FFTW, PortAudio; Hamlib recommended); menu entry and `twist-console` command; `sudo apt remove twist-console` removes it. |
+| **Linux**, other distributions (x86-64) | `TWIST-Console-<version>-linux-x64.tar.gz`: extract it, then `./install.sh` (menu entry and `twist-console` command, no root rights needed); it tells which system packages are missing and how to install them. Or built from the sources, see [Build](#build). |
 
 The decoders `twistd`, `operad` and `pi4d` come with the Windows
-installer and the Linux archive (`outils` folder), and are built by
+installer and the Linux packages (`outils` folder), and are built by
 `make` on Linux and macOS.
 The Windows installer is signed (*Open Source Developer Jean-Paul
 Roubelat*, Certum); the macOS application is not. Windows may still warn

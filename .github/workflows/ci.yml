@@ -78,12 +78,13 @@ jobs:
           path: screenshots/
           retention-days: 3
 
-  # The Linux package: TWIST-Console-<version>-linux-x64.tar.gz
-  # (installer/linux/build-tar.sh), built on the oldest supported Ubuntu
-  # so that its programs run on the distributions of the last years too
-  # (glibc 2.35: Ubuntu 22.04, Debian 12, Mint 21...); tried here (an
-  # installation by install.sh, a decoder, the application started), then
-  # added to the Release
+  # The Linux packages: TWIST-Console-<version>-linux-x64.tar.gz
+  # (installer/linux/build-tar.sh) and TWIST-Console-<version>-linux-amd64.deb
+  # (build-deb.sh), built on the oldest supported Ubuntu so that their
+  # programs run on the distributions of the last years too (glibc 2.35:
+  # Ubuntu 22.04, Debian 12, Mint 21...); tried here (the archive by
+  # install.sh; the .deb by apt on clean Ubuntu and Debian; a decoder, the
+  # application started), then added to the Release
   linux-package:
     runs-on: ubuntu-22.04
     permissions:
@@ -105,8 +106,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Package
-        run: bash installer/linux/build-tar.sh
+      - name: Package (.tar.gz, .deb)
+        run: |
+          bash installer/linux/build-tar.sh
+          bash installer/linux/build-deb.sh
       - name: Try it (install.sh, a decoder, the application started)
         run: |
           set -e
@@ -126,18 +129,70 @@ jobs:
           grep -q "main window created" "$HOME/.local/share/TWIST/twist-error.log"
           (cd "$app" && ./install.sh --uninstall)
           test ! -e "$app"
+      # The .deb on clean systems (containers): apt must find all it needs
+      # by itself; then the files, a decoder, apt remove. (The application
+      # is not started there: a bare container has no desktop - fonts,
+      # sound, session - and TWIST Console waits at its start.)
+      - name: Try the .deb on clean systems (Ubuntu 22.04, 24.04, Debian 12, 13)
+        run: |
+          set -e
+          deb=$(ls dist/TWIST-Console-*-linux-amd64.deb)
+          for img in ubuntu:22.04 ubuntu:24.04 debian:12 debian:13; do
+            echo "::group::$img"
+            timeout 600 docker run --rm -v "$PWD:/w" -w /w -e DEBIAN_FRONTEND=noninteractive "$img" bash -ec "
+              apt-get -qq update
+              apt-get -qq install -y ./$deb >/dev/null
+              dpkg -s twist-console | grep -E '^(Status|Version)'
+              test -x /usr/bin/twist-console && test -f /usr/share/applications/twist-console.desktop
+              cd /opt/twist-console && ldd libtwcore.so libtwist.so libopera.so libpi4.so outils/twistd | grep 'not found' && exit 1 || true; cd /w
+              /opt/twist-console/outils/operad -T 120000 tests/real/f5zzo.wav | grep F5ZZO
+              apt-get -qq remove -y twist-console >/dev/null
+              test ! -e /opt/twist-console && test ! -e /usr/bin/twist-console
+              echo OK
+            " || { echo "::error title=.deb on $img::installation failed"; exit 1; }
+            echo "::endgroup::"
+          done
+      # ... and here (the runner has a desktop's libraries): installed by apt,
+      # the application started, its main window within 60 s, apt remove
+      - name: Try the .deb here (the application started)
+        run: |
+          set -e
+          deb=$(ls dist/TWIST-Console-*-linux-amd64.deb)
+          rm -rf "$HOME/.local/share/TWIST"
+          sudo apt-get -o Acquire::Retries=3 install -y "./$deb" >/dev/null
+          test -x /usr/bin/twist-console
+          Xvfb :99 -screen 0 1280x900x24 >/tmp/xvfb.log 2>&1 &
+          sleep 3
+          DISPLAY=:99 twist-console >/tmp/app.log 2>&1 &
+          app=$!
+          log="$HOME/.local/share/TWIST/twist-error.log"
+          for t in $(seq 1 60); do
+            grep -q 'main window created' "$log" 2>/dev/null && break
+            kill -0 $app 2>/dev/null || break
+            sleep 1
+          done
+          grep -E 'loaded|main window' "$log" || true
+          if ! grep -q 'main window created' "$log" 2>/dev/null; then
+            echo "::error title=.deb::TWIST Console: no main window after $t s"
+            tail -n 40 /tmp/app.log; cat "$log" 2>/dev/null || true; exit 1
+          fi
+          kill $app; sleep 1; kill -9 $app 2>/dev/null || true
+          sudo apt-get remove -y twist-console >/dev/null
+          test ! -e /opt/twist-console
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'release'
         continue-on-error: true
         with:
           name: twist-console-linux
-          path: dist/*.tar.gz
+          path: |
+            dist/*.tar.gz
+            dist/*.deb
           retention-days: 3
       - name: Release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/*.tar.gz --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/*.tar.gz dist/*.deb --clobber
 
   windows:
     runs-on: windows-latest
@@ -494,7 +549,7 @@ jobs:
           }
           if ($env:SIGN -eq 'true') { $signed = "The Windows programs and installers are signed (free code signing provided by SignPath.io, certificate by SignPath Foundation)." }
           else { $signed = "The programs are not signed: if Windows SmartScreen stops the installer, 'More info' then 'Run anyway'; see the README, 'Security warnings at installation'." }
-          $notes = "TWIST Console $ver`n`n- **Windows** 10 / 11 (64 bits): download and run **TWIST-Console-$ver-setup.exe**.$update`n- **macOS** 10.15 or later (Intel): **TWIST-Console-$ver-mac-intel.dmg** (added a few minutes after the Windows installer); the first time, allow it to open (README, 'Security warnings at installation').`n- **Linux** (x86-64; Ubuntu 22.04, Debian 12 or later): **TWIST-Console-$ver-linux-x64.tar.gz**, extract it and run ``./install.sh`` (it tells which system packages are missing); or build from the sources (README, Build).`n`nThe command-line decoders of WAV files, **twistd** (TWIST), **operad** (OPERA) and **pi4d** (PI4), come with TWIST Console in its ``outils`` folder (Windows installer, Linux archive); ``-h`` lists their options. The user's guide (French) is attached as PDF. $signed`n`n## Changes`n" + $m.Groups[1].Value
+          $notes = "TWIST Console $ver`n`n- **Windows** 10 / 11 (64 bits): download and run **TWIST-Console-$ver-setup.exe**.$update`n- **macOS** 10.15 or later (Intel): **TWIST-Console-$ver-mac-intel.dmg** (added a few minutes after the Windows installer); the first time, allow it to open (README, 'Security warnings at installation').`n- **Linux** (x86-64): Debian, Ubuntu, Mint (Ubuntu 22.04, Debian 12 or later): **TWIST-Console-$ver-linux-amd64.deb**, installed with ``sudo apt install ./TWIST-Console-$ver-linux-amd64.deb`` (apt installs what it needs). Other distributions: **TWIST-Console-$ver-linux-x64.tar.gz**, extract it and run ``./install.sh`` (it tells which system packages are missing); or build from the sources (README, Build).`n`nThe command-line decoders of WAV files, **twistd** (TWIST), **operad** (OPERA) and **pi4d** (PI4), come with TWIST Console in its ``outils`` folder (Windows installer, Linux packages); ``-h`` lists their options. The user's guide (French) is attached as PDF. $signed`n`n## Changes`n" + $m.Groups[1].Value
           Set-Content notes.md $notes -Encoding utf8
           $setup = (Get-ChildItem dist/setup/*.exe).FullName
           gh release upload $tag $setup dist/setup/latest.json docs/TWIST-Console-Guide-utilisateur.pdf --clobber  # (latest.json: step above)
