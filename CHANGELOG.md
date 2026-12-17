@@ -1,8 +1,22 @@
 # Changelog
 
-TWIST Console and its libraries have one version number. Each version
-has its section below, `## [version] - date`: the CI takes it as the
-text of the Release and of the update offered by the program.
+TWIST Console and its libraries have one version number; the
+command-line decoders (twistd, operad, pi4d) each have their own
+(cli/versions.h), raised only when they change. Each version of TWIST
+Console has its section below, `## [version] - date`: the CI takes it as
+the text of the Release and of the update offered by the program. The
+changes not released yet go under `## [Unreleased]`, renamed at the
+Release.
+
+## [Unreleased]
+
+### Decoders
+- Each command-line decoder has its own version, raised only when it
+  changes (cli/versions.h): twistd 1.0.1, operad 1.0.1, pi4d 1.6.0 (its
+  own line, from the pi4d project). `-v` shows the version of TWIST
+  Console too: "operad 1.0.1 (TWIST Console 1.0.0) - F6FBB 2026". The CI
+  warns of a decoder changed without a new version
+  (tools/check-versions.sh).
 
 ## [1.0.0] - 2026-12-17
 

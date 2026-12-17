@@ -90,7 +90,7 @@ $ pi4d -T 120000 pi4.wav
 120000 -11  1.4  798 : F5ZZO
 ```
 
-`-h` lists the options of each. Details: [`docs/RECEIVER.md`](docs/RECEIVER.md).
+`-h` lists the options of each. Each decoder has its own version, raised only when it changes (`-V`; `-v` also shows the version of TWIST Console it comes with). Details: [`docs/RECEIVER.md`](docs/RECEIVER.md).
 
 ## Contents
 

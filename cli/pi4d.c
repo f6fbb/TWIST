@@ -29,7 +29,7 @@
  *             Without this option, minimal KA9Q-style output: just
  *             the result line(s) on stdout on success, a single error
  *             line on stderr otherwise.
- *   -v        Prints "pi4d <version> - F6FBB 2026" and exits. No
+ *   -v        Prints "pi4d <version> (TWIST Console <version>) - F6FBB 2026" and exits. No
  *             .wav file needed.
  *   -V        Prints the version number and exits.
  *   -h        Prints this help and exits.
@@ -56,6 +56,7 @@
  *       pi4enc.c pi4dec.c pi4mettab.c pi4snr.c fano.c tab.c -lfftw3 -lm
  */
 
+#include "versions.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,8 +75,8 @@
 
 static void print_usage(const char *prog, FILE *out)
 {
-    fprintf(out, "pi4d %s - %s - PI4 (PharusIgnis4) decoder command-line tool\n",
-            TW_VERSION, TW_BUILD_INFO);
+    fprintf(out, "pi4d %s (TWIST Console %s) - %s - PI4 (PharusIgnis4) decoder command-line tool\n",
+            PI4D_VERSION, TW_VERSION, TW_BUILD_INFO);
     fprintf(out, "\n");
     fprintf(out, "Usage: %s [options] file.wav\n", prog);
     fprintf(out, "\n");
@@ -97,8 +98,8 @@ static void print_usage(const char *prog, FILE *out)
     fprintf(out, "  -s         Scan mode (with -i): report every PI4 candidate found\n");
     fprintf(out, "             across the search band, not just the strongest -\n");
     fprintf(out, "             for a capture that may hold more than one station\n");
-    fprintf(out, "  -v         Prints \"pi4d %s - %s\" and exits (no file needed)\n",
-            TW_VERSION, TW_BUILD_INFO);
+    fprintf(out, "  -v         Prints \"pi4d %s (TWIST Console %s) - %s\" and exits (no file needed)\n",
+            PI4D_VERSION, TW_VERSION, TW_BUILD_INFO);
     fprintf(out, "  -V         Prints the version number and exits\n");
     fprintf(out, "  -h         Prints this help and exits\n");
     fprintf(out, "\n");
@@ -191,10 +192,10 @@ int main(int argc, char *argv[])
                 scan_mode = 1;
                 break;
             case 'v':
-                printf("pi4d %s - %s\n", TW_VERSION, TW_BUILD_INFO);
+                printf("pi4d %s (TWIST Console %s) - %s\n", PI4D_VERSION, TW_VERSION, TW_BUILD_INFO);
                 return 0;
             case 'V':
-                printf("pi4d %s\n", TW_VERSION);
+                printf("pi4d %s\n", PI4D_VERSION);
                 return 0;
             case 'h':
                 print_usage(argv[0], stdout);

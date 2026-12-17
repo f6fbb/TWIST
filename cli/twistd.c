@@ -21,6 +21,7 @@
  * " 05" (Op05).
  */
 
+#include "versions.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,9 +36,11 @@
 #if TW_WITH_CLASSIC
 #include "twcdeep.h"
 #define PROG "operad"
+#define PROG_VERSION OPERAD_VERSION
 #define WHAT TW_CLASSIC_NAME
 #else
 #define PROG "twistd"
+#define PROG_VERSION TWISTD_VERSION
 #define WHAT "TWIST"
 #endif
 
@@ -52,11 +55,11 @@
 static void print_usage(const char *prog, FILE *out)
 {
 #if TW_WITH_CLASSIC
-    fprintf(out, PROG " %s - %s - " TW_CLASSIC_NAME " decoder command-line tool (TWIST Console)\n",
-            TW_VERSION, TW_BUILD_INFO);
+    fprintf(out, PROG " %s (TWIST Console %s) - %s - " TW_CLASSIC_NAME " decoder command-line tool\n",
+            PROG_VERSION, TW_VERSION, TW_BUILD_INFO);
 #else
-    fprintf(out, PROG " %s - %s - TWIST decoder command-line tool (TWIST Console)\n",
-            TW_VERSION, TW_BUILD_INFO);
+    fprintf(out, PROG " %s (TWIST Console %s) - %s - TWIST decoder command-line tool\n",
+            PROG_VERSION, TW_VERSION, TW_BUILD_INFO);
 #endif
     fprintf(out, "\n");
     fprintf(out, "Usage: %s [options] file.wav\n", prog);
@@ -126,7 +129,8 @@ static void print_usage(const char *prog, FILE *out)
     fprintf(out, "             sigmas (default 6)\n");
     fprintf(out, "  -S N       Wideband scan: at most N frequencies decoded (default 40)\n");
     fprintf(out, "  -D         Diagnostic mode: all diagnostics on stderr\n");
-    fprintf(out, "  -v         Prints \"" PROG " %s - %s\" and exits\n", TW_VERSION, TW_BUILD_INFO);
+    fprintf(out, "  -v         Prints \"" PROG " %s (TWIST Console %s) - %s\" and exits\n",
+            PROG_VERSION, TW_VERSION, TW_BUILD_INFO);
     fprintf(out, "  -V         Prints the version number and exits\n");
     fprintf(out, "  -h         Prints this help and exits\n");
     fprintf(out, "\n");
@@ -378,8 +382,8 @@ int main(int argc, char *argv[])
                 break;
             case 'i': iq_mode = 1; break;
             case 'D': p.verbose = 1; break;
-            case 'v': printf(PROG " %s - %s\n", TW_VERSION, TW_BUILD_INFO); return 0;
-            case 'V': printf(PROG " %s\n", TW_VERSION); return 0;
+            case 'v': printf(PROG " %s (TWIST Console %s) - %s\n", PROG_VERSION, TW_VERSION, TW_BUILD_INFO); return 0;
+            case 'V': printf(PROG " %s\n", PROG_VERSION); return 0;
             case 'h': print_usage(argv[0], stdout); return 0;
             default:
                 fprintf(stderr, "%s: unknown option '%s'\n\n", argv[0], arg);
