@@ -144,7 +144,7 @@ jobs:
               apt-get -qq install -y ./$deb >/dev/null
               dpkg -s twist-console | grep -E '^(Status|Version)'
               test -x /usr/bin/twist-console && test -f /usr/share/applications/twist-console.desktop
-              ldd /opt/twist-console/lib*.so /opt/twist-console/outils/twistd | grep 'not found' && exit 1 || true
+              cd /opt/twist-console && ldd libtwcore.so libtwist.so libopera.so libpi4.so outils/twistd | grep 'not found' && exit 1 || true; cd /w
               /opt/twist-console/outils/operad -T 120000 tests/real/f5zzo.wav | grep F5ZZO
               apt-get -qq remove -y twist-console >/dev/null
               test ! -e /opt/twist-console && test ! -e /usr/bin/twist-console
