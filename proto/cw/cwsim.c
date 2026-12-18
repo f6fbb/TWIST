@@ -23,6 +23,8 @@
  *     -q s,depth  fading: period s, depth 0..1 (none)
  *     -d hz/min   frequency drift (0)     -p ppm      keyer clock error (0)
  *     -r fs       sample rate (8000)      -S seed     (1)
+ *     -a dB       the CW messages this much below the carriers (0; 99: none -
+ *                 noise only between the carriers, to measure false decodes)
  *     -0 s        silence before the first loop (5)
  *     -x file     the truth: one line per loop (start time, text sent)
  *
@@ -49,12 +51,13 @@ static const uint8_t morse[] = {
 };
 
 /* --- the keying, as on-intervals in seconds */
-typedef struct { double t0, t1, f; } on_t;
+typedef struct { double t0, t1, f; double g; } on_t;
 static on_t *ons; static int nons, cap;
+static double cur_g = 1;                /* the gain of what is keyed now */
 static void on(double t0, double t1, double f)
 {
     if (nons == cap) { cap = cap ? 2 * cap : 1024; ons = realloc(ons, cap * sizeof *ons); }
-    ons[nons++] = (on_t){t0, t1, f};
+    ons[nons++] = (on_t){t0, t1, f, cur_g};
 }
 
 static int after_char = 0;      /* the keyer's cw_after_char */
@@ -94,7 +97,7 @@ static void put32(FILE *f, long v) { put16(f, v & 0xffff); put16(f, (v >> 16) & 
 
 int main(int argc, char **argv)
 {
-    double snr = -10, wpm = 15, fcw = 800, ftw = 1500, tune1 = 32, tune2 = 16.63;
+    double snr = -10, wpm = 15, fcw = 800, ftw = 1500, tune1 = 32, tune2 = 16.63, cwatt = 0;
     double qper = 0, qdep = 0, drift = 0, ppm = 0, lead = 5;
     int loops = 4, twist = 0, fs = 8000;
     long seed = 1;
@@ -114,6 +117,7 @@ int main(int argc, char **argv)
         case 'q': sscanf(v, "%lf,%lf", &qper, &qdep); break;
         case 'd': drift = atof(v); break;    case 'p': ppm = atof(v); break;
         case 'r': fs = atoi(v); break;       case 'S': seed = atol(v); break;
+        case 'a': cwatt = atof(v); break;
         case '0': lead = atof(v); break;     case 'x': truth = v; break;
         default: fprintf(stderr, "cwsim: unknown option %s\n", a); return 2;
         }
@@ -123,6 +127,7 @@ int main(int argc, char **argv)
 
     /* the keyer's clock: unit = integer ms, every duration * (1 + ppm) */
     double k = 1 + ppm * 1e-6;
+    double cwg = pow(10, -cwatt / 20);       /* the CW's amplitude / the carriers' */
     double u = floor(1200.0 / wpm) / 1000.0 * k;
     FILE *tf = truth ? fopen(truth, "w") : NULL;
     double t = lead;
@@ -149,8 +154,10 @@ int main(int argc, char **argv)
             }
             if (tf) fprintf(tf, "%.3f CW %s\n", t, msg);
             char sent[140]; snprintf(sent, sizeof sent, "%s  ", msg);
+            cur_g = cwg;
             t = cw(t, sent, u, fcw);
             t = cw(t, sent, u, fcw);
+            cur_g = 1;
             if (tf) fprintf(tf, "%.3f TUNE %.3f\n", t, tune1 * k);
             on(t, t + tune1 * k, fcw); t += tune1 * k;
         }
@@ -176,7 +183,7 @@ int main(int argc, char **argv)
             if (qper > 0) g *= 1 - qdep * (0.5 - 0.5 * cos(2 * M_PI * tt / qper));
             /* phase of a tone at f + drift*t/60 */
             double ph = 2 * M_PI * (ons[i].f * tt + drift / 120.0 * tt * tt);
-            x[j] += amp * g * cos(ph);
+            x[j] += amp * ons[i].g * g * cos(ph);
         }
     }
     for (long j = 0; j < n; j++) x[j] += sigma * gauss();
