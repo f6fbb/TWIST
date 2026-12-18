@@ -7,6 +7,7 @@
 #               accepted but wrong (false decodes: must stay 0)
 #   wN WN FN    word by word (fixed words over all copies): exact;
 #               accepted and exact; accepted but wrong
+#   rN RN EN    the result (r line): exact; accepted and exact; accepted but wrong
 #   with TEL=1 (a telemetry word changing each cycle), also, over the cycles:
 #   tN TN XN    telemetry exact; accepted and exact; accepted but wrong
 # WPM (15), SEEDS (10), SNR0..SNR1 by STEP; CWD, CWSIM: the programs
@@ -49,6 +50,12 @@ for snr in $(seq ${SNR0:--24} ${STEP:-2} ${SNR1:--6}); do
         if [[ "$w" == "w F5ZZO JN03XX "* ]]; then inc W$nc 1 1; inc F$nc 0 1
         else inc W$nc 0 1; inc F$nc 1 1; echo "# false w: $snr $seed $nc $w" >&2; fi
       else inc W$nc 0 1; inc F$nc 0 1; fi
+      r=$(grep '^r ' <<< "$out")
+      [[ "$r" == "r F5ZZO JN03XX "* ]] && inc r$nc 1 1 || inc r$nc 0 1
+      if [[ "$r" == *" OK" ]]; then
+        if [[ "$r" == "r F5ZZO JN03XX OK" ]]; then inc R$nc 1 1; inc E$nc 0 1
+        else inc R$nc 0 1; inc E$nc 1 1; echo "# false r: $snr $seed $nc $r" >&2; fi
+      else inc R$nc 0 1; inc E$nc 0 1; fi
       if [ -n "$TEL" ]; then
         # the telemetry sent after each carrier (cycle start time ~ carrier end)
         mapfile -t sent < <(awk '$2=="CW"{print $1, $5}' $W/truth.txt)

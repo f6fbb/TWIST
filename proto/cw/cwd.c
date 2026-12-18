@@ -52,8 +52,9 @@ static const char *CODE[] = {
     "-..-.",".-.-.-",
 };
 #define NSYM 38
-#define M_MIN 5.0             /* a character is sure: margin >= this */
+#define M_MIN 6.0             /* a character is sure: margin >= this (5: 1 false in ~500) */
 #define Z_MIN 8.0             /* the cycles agree: Z >= this */
+#define M_MIN_T 6.0           /* the same for the words of one cycle (telemetry) */
 /* the unit pattern of a letter, with its 3 units of gap after: 1 = on */
 static int pattern(int s, unsigned char *b)
 {
@@ -332,33 +333,45 @@ static int g_next(int st, int s, int *nx)
 {
     int k = 0, L = is_let(s), D = is_dig(s), A = L || D, sp = s == NSYM;
     switch (st) {
-    case G_B:  if ((A || s == 36) && g_mode == 0) nx[k++] = G_F;   /* words before: mode 0 */
-               if (L) nx[k++] = G_P1;
-               if (D) nx[k++] = G_PD; break;
-    case G_F:  if (sp) nx[k++] = G_B; else if (s < NSYM) nx[k++] = G_F; break;
-    case G_P1: if (L) nx[k++] = G_P2;
-               if (D) { nx[k++] = G_N0; nx[k++] = G_P2; } break;
+    case G_B:                                   /* words before: mode 0 */
+        if ((A || s == 36) && g_mode == 0) nx[k++] = G_F;
+        if (L) nx[k++] = G_P1;
+        if (D) nx[k++] = G_PD;
+        break;
+    case G_F:
+        if (sp) nx[k++] = G_B; else if (s < NSYM) nx[k++] = G_F;
+        break;
+    case G_P1:
+        if (L) nx[k++] = G_P2;
+        if (D) { nx[k++] = G_N0; nx[k++] = G_P2; }
+        break;
     case G_PD: if (L) nx[k++] = G_P2; break;
     case G_P2: if (D) nx[k++] = G_N0; break;
     case G_N0: if (L) nx[k++] = G_S1; break;
     case G_S1: case G_S2: case G_S3: case G_S4:
-               if (L && st != G_S4) nx[k++] = st + 1;
-               if (s == 36) nx[k++] = G_X0;
-               if (sp) nx[k++] = G_L0; break;
+        if (L && st != G_S4) nx[k++] = st + 1;
+        if (s == 36) nx[k++] = G_X0;
+        if (sp) nx[k++] = G_L0;
+        break;
     case G_X0: if (A) nx[k++] = G_X1; break;
     case G_X1: case G_X2: case G_X3:
-               if (A && st != G_X3) nx[k++] = st + 1;
-               if (sp) nx[k++] = G_L0; break;
+        if (A && st != G_X3) nx[k++] = st + 1;
+        if (sp) nx[k++] = G_L0;
+        break;
     case G_L0: if (L && s < 18) nx[k++] = G_L1; break;
     case G_L1: if (L && s < 18) nx[k++] = G_L2; break;
     case G_L2: if (D) nx[k++] = G_L3; break;
     case G_L3: if (D) nx[k++] = G_L4; break;
-    case G_L4: if (L && s < 24) nx[k++] = G_L5;
-               if (sp && (g_mode == 0 || g_mode == 3)) nx[k++] = G_T0; break;
+    case G_L4:
+        if (L && s < 24) nx[k++] = G_L5;
+        if (sp && (g_mode == 0 || g_mode == 3)) nx[k++] = G_T0;
+        break;
     case G_L5: if (L && s < 24) nx[k++] = G_L6; break;
     case G_L6: if (sp && (g_mode == 0 || g_mode == 3)) nx[k++] = G_T0; break;
     case G_T0: if (s < NSYM) nx[k++] = G_T1; break;
-    case G_T1: if (sp) nx[k++] = G_T0; else if (s < NSYM) nx[k++] = G_T1; break;
+    case G_T1:
+        if (sp) nx[k++] = G_T0; else if (s < NSYM) nx[k++] = G_T1;
+        break;
     }
     return k;
 }
@@ -430,7 +443,7 @@ static double decode_syntax(const double *l, int n, char *text, int tmax, unsign
     for (int i = n; i >= 0; i--)
         for (int st = 0; st < NST; st++)
             if (g_final(st) && best[(long)i * NST + st] + trail[i] > bs) { bs = best[(long)i * NST + st] + trail[i]; endid = (long)i * NST + st; }
-    if (bits) memset(bits, 0, n);
+    if (bits && n > 0) memset(bits, 0, (size_t)n);
     char tmp[1024]; int ti[1024], te[1024], k = 0;
     for (long id = endid; id >= 0 && from[id] >= 0 && k < 1023; id = from[id]) {
         int s = sym[id], i0 = from[id] / NST;
@@ -547,12 +560,13 @@ static int nfa_accepts(const char *t)
 }
 static int extract_cl(const char *text, char *cl)
 {
-    char w[32][64]; int nw = 0;
+    char w[32][1024]; int nw = 0;
     char tmp[1024]; snprintf(tmp, sizeof tmp, "%s", text);
-    for (char *p = strtok(tmp, " "); p && nw < 32; p = strtok(NULL, " ")) snprintf(w[nw++], 64, "%s", p);
+    for (char *p = strtok(tmp, " "); p && nw < 32; p = strtok(NULL, " ")) snprintf(w[nw++], 1024, "%s", p);
     int m = g_mode; g_mode = 1;
     for (int i = 0; i + 1 < nw; i++) {
-        char c[130]; snprintf(c, sizeof c, "%s %s", w[i], w[i + 1]);
+        char c[2100]; snprintf(c, sizeof c, "%.1000s %.1000s", w[i], w[i + 1]);
+        if (strlen(c) > 120) continue;
         if (nfa_accepts(c)) { strcpy(cl, c); g_mode = m; return 1; }
     }
     g_mode = m; return 0;
@@ -602,7 +616,7 @@ static double show(const char *t, const double *mg, char *out)
     out[i] = 0;
     return mm;
 }
-static void wordwise(seg_t *sg, int ns, const char *cand, double bu)
+static int wordwise(seg_t *sg, int ns, const char *cand, double bu, char *res)
 {
     /* 1. the cycles aligned on the carrier's end (a few units of play) */
     int nmax = 0; for (int s = 0; s < ns; s++) if (sg[s].n > nmax) nmax = sg[s].n;
@@ -620,13 +634,13 @@ static void wordwise(seg_t *sg, int ns, const char *cand, double bu)
         first = 0;
     }
     /* 2. the candidates for the fixed words: the period's, the carrier's */
-    char c[2][130]; int nc = 0;
+    char c[2][1024]; int nc = 0;
     if (verbose) { char t[1024]; g_mode = 3; decode_syntax(S, nmax, t, sizeof t, NULL, NULL); printf("aligned on the carriers: %s\n", t); }
     if (cand && extract_cl(cand, c[nc])) nc++;
     { char t[1024]; g_mode = 3; if (decode_syntax(S, nmax, t, sizeof t, NULL, NULL) > -1e299 && extract_cl(t, c[nc])) {
         if (!nc || strcmp(c[0], c[nc])) nc++; } }
     free(S);
-    if (!nc) { printf("w -\n"); return; }
+    if (!nc) { printf("w -\n"); return 0; }
     /* 3. the best: the most of its copies found */
     int bi = 0; double bsum = -1e300;
     for (int k = 0; k < nc; k++) {
@@ -637,12 +651,12 @@ static void wordwise(seg_t *sg, int ns, const char *cand, double bu)
     }
     /* 4. all its copies, added; each cycle's apart for the verification;
      * the text of the sum gives the copies again (3 times at most) */
-    char cl[130]; strcpy(cl, c[bi]);
-    unsigned char b[1024]; int m = 0, pre = 3, M = 0;
+    char cl[1024]; strcpy(cl, c[bi]);
+    unsigned char b[1024]; int m = 0, pre = 3, post = 30, M = 0;   /* post: room for a longer word */
     double *G = NULL, *Fc = NULL;
     int pos[64][16], npos[64], ncyc = 0;
     for (int it = 0; it < 3; it++) {
-        m = text_pattern(cl, b); M = m + pre;
+        m = text_pattern(cl, b); M = pre + m + post;
         free(G); free(Fc);
         G = calloc(M, sizeof *G); Fc = calloc((size_t)ns * M, sizeof *Fc);
         ncyc = 0;
@@ -657,17 +671,23 @@ static void wordwise(seg_t *sg, int ns, const char *cand, double bu)
                     G[i] += x; Fc[(size_t)s * M + i] += x;
                 }
         }
-        char t2[1024], cl2[130];
-        g_mode = 1;
+        char t2[1024], cl2[1024];
+        g_mode = 3;
         if (decode_syntax(G, M, t2, sizeof t2, NULL, NULL) < -1e299 || !extract_cl(t2, cl2)) break;
         V("pass %d: \"%s\" (%d cycles) -> \"%s\"\n", it, cl, ncyc, cl2);
         if (!strcmp(cl2, cl)) break;
         strcpy(cl, cl2);
     }
     if (verbose) for (int s = 0; s < ns; s++) { printf("  copies %.1f:", sg[s].t0); for (int k = 0; k < npos[s]; k++) printf(" %d", pos[s][k]); printf(" (of %d)\n", sg[s].n); }
+    /* the text of the sum: CALL LOC then whatever follows in the window
+     * (only CALL LOC kept, with their margins) */
     char t[1024], o[1024]; double mg[1024];
-    g_mode = 1;
+    if (!ncyc) { printf("w -\n"); free(G); free(Fc); g_mode = 0; return 0; }
+    g_mode = 3;
     decode_syntax(G, M, t, sizeof t, NULL, mg);
+    { int sp = 0, j = 0;
+      for (; t[j]; j++) if (t[j] == ' ' && ++sp == 2) break;
+      t[j] = 0; }
     double mm = show(t, mg, o);
     /* leave-one-cycle-out, as in stage d */
     double Z = 0; int nz = 0;
@@ -677,7 +697,7 @@ static void wordwise(seg_t *sg, int ns, const char *cand, double bu)
             if (!npos[s]) continue;
             const double *F = Fc + (size_t)s * M;
             for (int i = 0; i < M; i++) q[i] = G[i] - F[i];
-            decode_syntax(q, M, lt, sizeof lt, bb, NULL);
+            decode_syntax(q, M, lt, sizeof lt, bb, NULL);   /* (mode 3) */
             double mu = 0, w2 = 0, fm = 0, fv = 0, cc = 0;
             for (int i = 0; i < M; i++) { mu += bb[i]; fm += F[i]; }
             mu /= M; fm /= M;
@@ -687,7 +707,9 @@ static void wordwise(seg_t *sg, int ns, const char *cand, double bu)
         Z /= sqrt((double)nz);
         free(q); free(bb);
     }
-    printf("w %s Z=%.1f M=%.1f %s\n", o, Z, mm, mm >= M_MIN && nz && Z >= Z_MIN ? "OK" : "?");
+    int wok = mm >= M_MIN && nz && Z >= Z_MIN;
+    printf("w %s Z=%.1f M=%.1f %s\n", o, Z, mm, wok ? "OK" : "?");
+    strcpy(res, o);
     /* 5. the rest of each cycle: after each copy, up to the next (or 10 s
      * at most), the copies of a cycle added */
     g_mode = 2;
@@ -704,12 +726,13 @@ static void wordwise(seg_t *sg, int ns, const char *cand, double bu)
         for (int k = 0; k < npos[s]; k++) for (int i = 0; i < len; i++) R[i] += sg[s].l[pos[s][k] + m + i];
         if (decode_syntax(R, len, t, sizeof t, NULL, mg) > -1e299 && t[0]) {
             double m2 = show(t, mg, o);
-            printf("t %.1f %s M=%.1f %s\n", sg[s].t0, o, m2, m2 >= M_MIN ? "OK" : "?");
+            printf("t %.1f %s M=%.1f %s\n", sg[s].t0, o, m2, m2 >= M_MIN_T ? "OK" : "?");
         }
         free(R);
     }
     g_mode = 0;
     free(G); free(Fc);
+    return wok;
 }
 
 int main(int argc, char **argv)
@@ -932,7 +955,7 @@ int main(int argc, char **argv)
         /* verification, leaving each cycle out in turn: the text decoded from
          * the others, against that cycle (the best shift); in noise about
          * N(0,1) per cycle before the shift's choice; Z: their sum / sqrt */
-        double Z = 0; int nz = 0, agree = 0;
+        double Z = 0; int nz = 0, agree = 0, gacc = 0;
         if (ns >= 2) {
             double *o = malloc(L * sizeof *o); unsigned char *bb = malloc(L); char lt[1024];
             for (int s = 0; s < ns; s++) {
@@ -972,11 +995,22 @@ int main(int argc, char **argv)
                 shown[i + 1] = 0;
             }
             int ok = mm >= M_MIN && nz && Z >= Z_MIN;
+            gacc = ok;
             printf("g %s Z=%.1f A=%d/%d M=%.1f %s\n", shown, nz ? Z : 0.0, agree, nz, mm > 1e8 ? 0 : mm, ok ? "OK" : "?");
             if (verbose) { printf("margins:"); for (int i = 0; gt[i]; i++) if (gt[i] != ' ') printf(" %c%.1f", gt[i], mg[i]); printf("\n"); }
         }
         else printf("g - Z=0\n");
-        wordwise(sg, ns, gs > -1e299 ? gt : NULL, bu);
+        /* the result: the period's text if accepted (a fixed message: all
+         * its copies), else the word-by-word fixed words if accepted */
+        char wr[1024] = "";
+        int wok = wordwise(sg, ns, gs > -1e299 ? gt : NULL, bu, wr);
+        int gok = gs > -1e299 && gacc;
+        /* (from the period, only CALL LOC: words that change from cycle to
+         * cycle, added, can look consistent; they are the t lines' job) */
+        char gcl[1024];
+        if (gok && extract_cl(gt, gcl)) printf("r %s OK\n", gcl);
+        else if (wok) printf("r %s OK\n", wr);
+        else printf("r %s ?\n", wr[0] ? wr : "-");
         free(bits);
         if (call) known_call(acc, L, call, 1);
     }
