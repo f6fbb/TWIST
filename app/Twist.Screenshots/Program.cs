@@ -304,9 +304,10 @@ main.SpotsDetached = false;
     var w = new MainWindow { DataContext = main };
     w.Show(); Dispatcher.UIThread.RunJobs();
     var items = w.GetLogicalDescendants().OfType<MenuItem>().Where(m => m.ToggleType == MenuItemToggleType.CheckBox).ToList();
-    if (items.Count != 11) throw new Exception($"menus: {items.Count} check marks, 11 expected");
+    int expected = Twist.App.ViewModels.Engine.HasCw ? 12 : 11;          // (CW: when libcw is there)
+    if (items.Count != expected) throw new Exception($"menus: {items.Count} check marks, {expected} expected");
     string State() => string.Join(",", main.DecodingActive, main.WaterfallOpen, main.JournalOpen, main.WaterfallDetached,
-        main.SpotsDetached, main.JournalDetached, main.SearchClassic, main.SearchTwistS, main.SearchTwistL, main.SearchPi4, main.ShowTech);
+        main.SpotsDetached, main.JournalDetached, main.SearchClassic, main.SearchTwistS, main.SearchTwistL, main.SearchPi4, main.SearchCw, main.ShowTech);
     var start = State();
     foreach (var m in items)
         for (int k = 0; k < 2; k++)                    // on, then off again (or the reverse)

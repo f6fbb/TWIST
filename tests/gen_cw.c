@@ -80,13 +80,24 @@ static double cw(double t, const char *text, double u, double f)
     return t;
 }
 
+/* uniform in [0, 1): splitmix64 (the same everywhere, Windows included) */
+static unsigned long long rng_state = 1;
+static double uni(void)
+{
+    unsigned long long z = (rng_state += 0x9E3779B97F4A7C15ULL);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    z ^= z >> 31;
+    return (z >> 11) * (1.0 / 9007199254740992.0);
+}
+
 static double gauss(void)
 {
     static int has; static double g2;
     if (has) { has = 0; return g2; }
     double u1, u2;
-    do u1 = drand48(); while (u1 <= 1e-300);
-    u2 = drand48();
+    do u1 = uni(); while (u1 <= 1e-300);
+    u2 = uni();
     double r = sqrt(-2 * log(u1));
     g2 = r * sin(2 * M_PI * u2); has = 1;
     return r * cos(2 * M_PI * u2);
@@ -123,7 +134,7 @@ int main(int argc, char **argv)
         }
     }
     if (!out) { fprintf(stderr, "usage: gen_cw [options] out.wav (see the source)\n"); return 2; }
-    srand48(seed);
+    rng_state = (unsigned long long)seed * 0x2545F4914F6CDD1DULL + 1;
 
     /* the keyer's clock: unit = integer ms, every duration * (1 + ppm) */
     double k = 1 + ppm * 1e-6;

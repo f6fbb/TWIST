@@ -143,7 +143,7 @@ public class CwTests
             var s1 = Assert.Single(cw);
             Assert.Equal("F5ZZO", s1.Call);
             Assert.Equal("JN03XX", s1.Loc);
-            Assert.Empty(spots.Where(s => s.Proto != TwlProto.Cw));    // (no frame in this file)
+            Assert.DoesNotContain(spots, s => s.Proto != TwlProto.Cw);  // (no frame in this file)
             // the telemetry: each value once at most, never a wrong one
             Assert.Equal(tel.Count, tel.Distinct().Count());
             Assert.All(tel, t => Assert.Contains(t, volts));
