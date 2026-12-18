@@ -10,6 +10,10 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.1] - 2026-12-18
+
+A test version (not published as a Release): the CW of beacons.
+
 ### CW of beacons
 - A new protocol: the CW message of beacons that also send a long
   carrier ("tune", 3 s or more) in each cycle, as the TWIST-Keyer and
