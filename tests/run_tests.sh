@@ -159,6 +159,11 @@ out=$(./cwd -f 1500 -T 120000 "$T/tw_cw4.wav" 2>&1)
 expect "cwd: OOK beacon, CW and TWIST on one tone" "$out" "1500 CW  : F5ZZO JN03XX$"
 out=$(./twistd -T 120000 "$T/tw_cw4.wav" 2>&1)
 expect "twistd: the TWIST frames of that beacon"   "$out" "TWIST L : F5ZZO JN03XX"
+# a beacon of carriers and TWIST frames only, strong: its frames are not
+# Morse (chips of 0.128 s, ON for 1 or 2 chips), nothing from cwd
+./tests/gen_cw -s 6 -T -a 99 -f 1500 -F 1500 -n 9 -S 1 "$T/tw_cw5.wav" 2>/dev/null
+out=$(./cwd -f 1500 -a -T 120000 "$T/tw_cw5.wav" 2>&1)
+if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: digital frames are not CW"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: digital frames are not CW"; fi
 
 [ $fail -eq 0 ] && echo "ALL TESTS PASSED" || echo "SOME TESTS FAILED"
 exit $fail

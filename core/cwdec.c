@@ -1057,6 +1057,51 @@ static double unit_score(const bb_t *b, const seg_t *sg, int ns, double u, doubl
     return dur > 0 ? tot / dur : -1e300;
 }
 
+/* Is it Morse? The text decoded explains the units but for noise: its
+ * deficit (the |llr| of the units it contradicts) against what noise alone
+ * gives at this level (Monte Carlo with the same detector, fixed seed).
+ * Digital OOK frames (TWIST, OPERA: chips of 0.128 s, ON for 1 or 2 chips)
+ * read as Morse contradict many strong units: a Morse ON lasts 1 or 3
+ * units, never 2. Returns z, the deficit in noise sds above its mean;
+ * *frac: its share of all the |llr| */
+static double morse_fit(const double *l, int n, const unsigned char *bits, double A, double N0, double m, double *frac)
+{
+    double mu = A * m * m, nn = N0 * m;
+    double mo = 0, vo = 0, mf = 0, vf = 0;               /* per unit: on, off */
+    unsigned long long st = 12345;
+    enum { K = 4000 };
+    for (int k = 0; k < K; k++) {
+        double g[4];
+        for (int j = 0; j < 4; j += 2) {               /* Gaussian pairs */
+            st = st * 6364136223846793005ULL + 1442695040888963407ULL; double u1 = ((st >> 11) + 1) * (1.0 / 9007199254740993.0);
+            st = st * 6364136223846793005ULL + 1442695040888963407ULL; double u2 = (st >> 11) * (1.0 / 9007199254740992.0);
+            double r = sqrt(-2 * log(u1));
+            g[j] = r * cos(2 * M_PI * u2); g[j + 1] = r * sin(2 * M_PI * u2);
+        }
+        double sd = sqrt(nn / 2);
+        double re = sqrt(mu) + sd * g[0], im = sd * g[1];
+        double S = re * re + im * im;
+        double lo = log_i0(2 * sqrt(mu * S) / nn) - mu / nn;     /* an on unit */
+        double co = lo < 0 ? -lo : 0;
+        re = sd * g[2]; im = sd * g[3]; S = re * re + im * im;
+        double lf = log_i0(2 * sqrt(mu * S) / nn) - mu / nn;     /* an off unit */
+        double cf = lf > 0 ? lf : 0;
+        mo += co; vo += co * co; mf += cf; vf += cf * cf;
+    }
+    mo /= K; vo = vo / K - mo * mo; mf /= K; vf = vf / K - mf * mf;
+    double D = 0, E = 0, Vr = 0, all = 0;
+    for (int i = 0; i < n; i++) {
+        double a = fabs(l[i]); all += a;
+        if ((l[i] > 0) != (bits[i] != 0)) D += a;
+        if (bits[i]) { E += mo; Vr += vo; } else { E += mf; Vr += vf; }
+    }
+    *frac = all > 0 ? D / all : 0;
+    /* (plus 1 % of the whole for what the model ignores: a keyer not
+     * exactly timed, the edges of the elements; strong signals) */
+    double sd = sqrt(Vr + (0.01 * all) * (0.01 * all));
+    return sd > 0 ? (D - E) / sd : 0;
+}
+
 int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_t *r, FILE *lg)
 {
     memset(r, 0, sizeof *r);
@@ -1167,6 +1212,29 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
                 sg[s].t0 += k * bu;
             }
         }
+    }
+
+    /* Morse? each cycle with something in it, its own decode against
+     * noise; most of them far from it: not Morse (a digital frame) */
+    {
+        int tested = 0, bad = 0;
+        double m = bu * fs;
+        for (int s = 0; s < ns; s++) {
+            unsigned char *bits = malloc(sg[s].n);
+            char t[TXT];
+            if (!bits) continue;
+            if (decode_syntax(MODE_FREE | MODE_VAR, sg[s].l, sg[s].n, t, sizeof t, bits, NULL) > -1e299) {
+                int on = 0; for (int i = 0; i < sg[s].n; i++) on += bits[i];
+                if (on >= 20) {
+                    double frac, z = morse_fit(sg[s].l, sg[s].n, bits, sg[s].A, N0, m, &frac);
+                    int no = z > 6 && frac > 0.03;
+                    tested++; bad += no;
+                    V("cycle %.1f: Morse explains it but %.1f %% (%.1f sd of noise)%s\n", sg[s].t0, 100 * frac, z, no ? ": not Morse" : "");
+                }
+            }
+            free(bits);
+        }
+        if (bad && 2 * bad >= tested) { V("not Morse (a digital frame?): nothing\n"); goto out; }
     }
 
     /* the keyer's style: exact (3 units between letters), or letters spaced

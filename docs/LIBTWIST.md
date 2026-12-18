@@ -342,7 +342,12 @@ The decoder ([`core/cwdec.c`](../core/cwdec.c)):
    or letters spaced more (4, 5 units: then allowed, and the templates
    built with the spacing seen);
 4. each unit integrated coherently and turned into a log-likelihood
-   ratio on/off;
+   ratio on/off; then a check that it is Morse at all: each cycle's own
+   decode must explain its units but for what noise gives at the
+   carrier's level - a digital OOK frame (TWIST, OPERA: chips of 0.128 s,
+   ON for 1 or 2 chips, where a Morse ON lasts 1 or 3 units) read as
+   Morse contradicts many strong units: nothing is decoded then (OPERA
+   F5ZAL off the air, beacon of carriers and OPERA frames);
 5. the copies of the message added up - within a cycle and from cycle to
    cycle - at the period of the message (sums of log-likelihoods: the
    optimal combining);
