@@ -702,6 +702,14 @@
 
   // 1.1 (CW of beacons)
   "CW": "CW",
+  " et zone OOK": " and OOK zone",
+  "{0:0.0} min d'audio": "{0:0.0} min of audio",
+  "décodage dans {0:0} s": "decoding in {0:0} s",
+  "CW : {0} · {1}": "CW: {0} · {1}",
+  "CW : {0} (sûr, {1:HH:mm}) · {2} · {3}": "CW: {0} (sure, {1:HH:mm}) · {2} · {3}",
+  "CW : lecture {0} (incertain) · {1} · {2}": "CW: reading {0} (not sure) · {1} · {2}",
+  "CW : en attente d'audio": "CW: waiting for audio",
+  "Le CW des balises s'accumule sur plusieurs cycles (environ 10 minutes) avant d'être sûr": "The CW of beacons builds up over several cycles (about 10 minutes) before it is sure",
   "Décodeur CW des balises (cycles additionnés, syntaxe indicatif + locator) : F6FBB.": "CW decoder of beacons (cycles added up, callsign + locator syntax): F6FBB.",
   "Bibliothèques : libtwcore, libtwist {0} (API {1}) ; libopera {2} ; libpi4 {3} ; libcw {4}": "Libraries: libtwcore, libtwist {0} (API {1}); libopera {2}; libpi4 {3}; libcw {4}",
   "CW (balises)": "CW (beacons)",
@@ -710,7 +718,7 @@
   "CW : tonalité": "CW: tone",
   "CW : largeur": "CW: width",
   "CW : la zone descend sous 100 Hz": "CW: the zone goes below 100 Hz",
-  "CW des balises qui émettent aussi une porteuse longue (« tune », 3 s ou plus) à chaque cycle, comme le TWIST-Keyer : les copies du message sont additionnées sur plusieurs cycles (environ 10 minutes d'audio), puis l'indicatif et le locator ne sont donnés que s'ils sont sûrs. Tonalité : celle du CW (800 Hz pour une balise FSK, celle de la porteuse pour une balise OOK). La télémétrie, qui change d'un cycle à l'autre, va dans le journal.": "CW of beacons that also send a long carrier (\"tune\", 3 s or more) in each cycle, as the TWIST-Keyer does: the copies of the message are added up over several cycles (about 10 minutes of audio), then the callsign and the locator are given only when sure. Tone: that of the CW (800 Hz for an FSK beacon, that of the carrier for an OOK one). The telemetry, which changes from one cycle to the next, goes to the journal.",
+  "CW des balises qui émettent aussi une porteuse longue (« tune », 3 s ou plus) à chaque cycle, comme le TWIST-Keyer : les copies du message sont additionnées sur plusieurs cycles (environ 10 minutes d'audio), puis l'indicatif et le locator ne sont donnés que s'ils sont sûrs. Tonalité : celle du CW d'une balise FSK (800 Hz d'habitude) ; une balise OOK manipule son CW sur sa porteuse, là où sont ses trames : la zone OOK (Centre ± Largeur) est cherchée aussi. La télémétrie, qui change d'un cycle à l'autre, va dans le journal ; la barre d'état montre où en est le CW.": "CW of beacons that also send a long carrier (\"tune\", 3 s or more) in each cycle, as the TWIST-Keyer does: the copies of the message are added up over several cycles (about 10 minutes of audio), then the callsign and the locator are given only when sure. Tone: that of the CW of an FSK beacon (800 Hz usually); an OOK beacon keys its CW on its carrier, where its frames are: the OOK zone (Centre ± Width) is searched too. The telemetry, which changes from one cycle to the next, goes to the journal; the status bar shows where the CW is.",
   "CW : lecture en cours {0} ({1:0} wpm, {2:0} dB, {3:0} Hz)": "CW: reading so far {0} ({1:0} wpm, {2:0} dB, {3:0} Hz)",
   "CW {0} {1:HH:mm:ss} : {2}": "CW {0} {1:HH:mm:ss}: {2}"
 }

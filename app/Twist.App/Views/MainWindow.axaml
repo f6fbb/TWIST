@@ -197,6 +197,8 @@
         <WrapPanel ItemSpacing="24">
           <TextBlock Classes="muted" FontSize="12" Text="{Binding FooterSource}" />
           <TextBlock Classes="muted" FontSize="12" Text="{Binding FooterZone}" />
+          <TextBlock Classes="proto cw" FontSize="12" Text="{Binding FooterCw}" IsVisible="{Binding FooterCw, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     ToolTip.Tip="Le CW des balises s'accumule sur plusieurs cycles (environ 10 minutes) avant d'être sûr" />
           <TextBlock Classes="muted" FontSize="12" Text="{Binding FooterCat}" />
           <TextBlock Classes="muted" FontSize="12" Text="{Binding FooterCsv}" TextTrimming="CharacterEllipsis" />
         </WrapPanel>

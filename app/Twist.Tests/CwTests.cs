@@ -104,6 +104,35 @@ public class CwTests
         Assert.InRange(p.Start, 0, x.Length / (double)fs);
     }
 
+    // an OOK beacon: its CW on its carrier, in the OOK zone (1500 Hz), not
+    // in the CW zone (800): found there too; the progress reported
+    [Fact]
+    public void Receiver_searches_the_ook_zone_too()
+    {
+        const int fs = 8000;
+        var on = Keying(5, _ => "F5ZZO JN03XX");
+        var path = Path.Combine(Path.GetTempPath(), $"twist-cw-ook-{Guid.NewGuid():N}.wav");
+        Wav.WriteMono16(path, Audio(on, fs, 1500, -6, seed: 3), fs);
+        try
+        {
+            var spots = new List<Spot>();
+            var progress = new List<CwProgress>();
+            using var rx = new Receiver();
+            rx.CwOn = true;                                            // (CW zone 800 +/- 300, OOK zone 1500 +/- 200)
+            rx.SpotDecoded += s => { lock (spots) spots.Add(s); };
+            rx.CwProgressed += c => { lock (progress) progress.Add(c); };
+            rx.StartFile(path, fast: true);
+            var until = DateTime.UtcNow.AddMinutes(5);
+            while (rx.Running && DateTime.UtcNow < until) Thread.Sleep(50);
+            var s1 = Assert.Single(spots, s => s.Proto == TwlProto.Cw);
+            Assert.Equal("F5ZZO", s1.Call);
+            Assert.InRange(s1.FreqHz, 1495, 1505);
+            Assert.Contains(progress, c => c.Reading == "" && c.HeldSeconds > 0);
+            Assert.Contains(progress, c => c.Reading == "F5ZZO JN03XX" && c.Sure);
+        }
+        finally { File.Delete(path); }
+    }
+
     // nothing without a CW: the carriers alone
     [Fact]
     public void Decoder_nothing_without_cw()

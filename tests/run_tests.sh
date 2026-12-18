@@ -164,6 +164,18 @@ expect "twistd: the TWIST frames of that beacon"   "$out" "TWIST L : F5ZZO JN03X
 ./tests/gen_cw -s 6 -T -a 99 -f 1500 -F 1500 -n 9 -S 1 "$T/tw_cw5.wav" 2>/dev/null
 out=$(./cwd -f 1500 -a -T 120000 "$T/tw_cw5.wav" 2>&1)
 if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: digital frames are not CW"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: digital frames are not CW"; fi
+# off the air (144.476 MHz, 2026-12-18): F1ZSA's CW (a keyer not exactly
+# timed: letters 4 units apart, "VVV" first), OPERA F5ZAL between carriers
+# (not CW), a carrier alone (nothing)
+out=$(./cwd -T 120000 tests/real/cw_f1zsa.wav 2>&1)
+expect "cwd: real recording F1ZSA" "$out" " 802 CW  : F1ZSA IN95VO$"
+expect "cwd: F1ZSA, its SNR (carrier, 2500 Hz)" "$out" "^120000  1[23] "
+out=$(./cwd -f 800 -a -T 120000 tests/real/opera_f5zal.wav 2>&1)
+if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: real OPERA F5ZAL is not CW"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: real OPERA F5ZAL is not CW"; fi
+out=$(./operad -f 800 -T 120000 tests/real/opera_f5zal.wav 2>&1)
+expect "operad: real recording F5ZAL" "$out" "OPERA 05 : F5ZAL"
+out=$(./cwd -a -T 120000 tests/real/carrier_772.wav 2>&1)
+if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: a carrier alone, nothing"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: a carrier alone, nothing"; fi
 
 [ $fail -eq 0 ] && echo "ALL TESTS PASSED" || echo "SOME TESTS FAILED"
 exit $fail

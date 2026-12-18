@@ -27,7 +27,12 @@ A test version (not published as a Release): the CW of beacons.
   decode accepted. Keyers not exactly timed (letters 4 or 5 units apart,
   dashes a little short) and messages starting with "VVV" or "DE" are
   read too (F1ZSA off the air). Digital frames (TWIST, OPERA) between
-  carriers are recognised as not Morse and give nothing.
+  carriers are recognised as not Morse and give nothing. The CW is
+  searched in its own zone (FSK beacons, 800 Hz) and in the OOK zone
+  (where an OOK beacon keys it, on its carrier); the status bar shows
+  where it is (minutes of audio, next decode, what it reads). Its SNR:
+  the carrier's level over the noise beside it, measured while the
+  carrier is steady (receivers' noise is seldom white).
   Telemetry, which changes from one cycle to the next, is decoded from
   its own cycle and goes to the journal.
 - `libcw` (`core/libcw.h`, `cwl_`): the decoder, with its own settings

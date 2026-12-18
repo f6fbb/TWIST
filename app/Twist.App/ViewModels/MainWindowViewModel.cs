@@ -126,6 +126,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _nextTxShown;
     [ObservableProperty] private string _footerSource = "";
     [ObservableProperty] private string _footerZone = "";
+    [ObservableProperty] private string _footerCw = "";          // the CW in progress (Receiver.CwProgressed)
 
     // waterfall and journal panels: open or folded; each of the three
     // parts (waterfall, spots, journal) can also be in a window of its own,
@@ -277,6 +278,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         _rx.Pi4Seen += (c, t) => Dispatcher.UIThread.Post(() => OnPi4Active(c, t));
         _rx.KeyedSeen += (k, t) => Dispatcher.UIThread.Post(() => OnKeyed(k, t));
         _rx.CwDecoded += l => Dispatcher.UIThread.Post(() => OnCw(l));
+        _rx.CwProgressed += c => Dispatcher.UIThread.Post(() => OnCwProgress(c));
         ApplySettings();
 
         var fast = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
@@ -655,11 +657,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     void UpdateFooter()
     {
-        if (_rx is null) { FooterZone = ""; FooterSource = L.T("pas de décodage"); FooterCsv = ""; return; }
+        if (_rx is null) { FooterZone = ""; FooterSource = L.T("pas de décodage"); FooterCsv = ""; FooterCw = ""; return; }
+        if (!_rx.CwOn) FooterCw = "";
+        else if (FooterCw == "") FooterCw = L.T("CW : en attente d'audio");
         var s = _rx.Settings;
         FooterZone = $"Zone {s.FCenter - s.Tol:0} – {s.FCenter + s.Tol:0} Hz"
                      + (s.Protocols.HasFlag(TwlProto.Pi4) ? $" · PI4 {s.Pi4FCenter - s.Pi4Tol:0} – {s.Pi4FCenter + s.Pi4Tol:0} Hz" : "")
-                     + (_rx.CwOn ? $" · CW {_rx.CwSettings.FCenter - _rx.CwSettings.Tol:0} – {_rx.CwSettings.FCenter + _rx.CwSettings.Tol:0} Hz" : "");
+                     + (_rx.CwOn ? $" · CW {_rx.CwSettings.FCenter - _rx.CwSettings.Tol:0} – {_rx.CwSettings.FCenter + _rx.CwSettings.Tol:0} Hz"
+                                   + (Math.Abs(s.FCenter - _rx.CwSettings.FCenter) > _rx.CwSettings.Tol ? L.T(" et zone OOK") : "") : "");
         FooterSource = _rx.Running ? L.F("Réception : {0} · passe toutes les {1:0.#} s", _rx.SourceName, _rx.PeriodSeconds) : L.T("Réception arrêtée");
         FooterCsv = _cfg.Reports.CsvLog ? L.F("Journal CSV : {0}", _csv.PathFor(DateTime.UtcNow)) : L.T("Journal CSV : arrêté (Réglages › Rapports)");
     }
@@ -839,6 +844,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     // cycle (telemetry), sure, once each, in the journal; the beacon's
     // CALL LOC itself comes as a spot when sure. Not sure yet: what the
     // decoder reads, with the technical information shown.
+    // the status bar: the CW decoder accumulates minutes of audio before
+    // it reads anything - what it holds, its next decode, what it reads
+    void OnCwProgress(CwProgress c)
+    {
+        if (_rx is null || !_rx.CwOn) { FooterCw = ""; return; }
+        string held = L.F("{0:0.0} min d'audio", c.HeldSeconds / 60);
+        string next = L.F("décodage dans {0:0} s", Math.Ceiling(c.NextInSeconds));
+        FooterCw = c.Reading == ""
+            ? L.F("CW : {0} · {1}", held, next)
+            : c.Sure ? L.F("CW : {0} (sûr, {1:HH:mm}) · {2} · {3}", c.Reading, c.ReadUtc, held, next)
+                     : L.F("CW : lecture {0} (incertain) · {1} · {2}", c.Reading, held, next);
+    }
+
     void OnCw(List<(DateTime start, CwText text)> list)
     {
         string? call = null;

@@ -14,6 +14,11 @@ public sealed record Spot(DateTime StartUtc, TwlProto Proto, string Call, string
 // The result of one decoding pass.
 public sealed record PassInfo(DateTime EndUtc, double Seconds, int Spots, double AudioSeconds);
 
+// Where the CW decoder is (each pass): the audio it holds, the seconds to
+// its next decode, what its last decode read (CALL LOC, sure or not; ""
+// none yet) and when.
+public sealed record CwProgress(double HeldSeconds, double NextInSeconds, string Reading, bool Sure, DateTime? ReadUtc);
+
 // The continuous receiver (docs/SPECIFICATION.md, section 2): the sound
 // card (or a WAV file) feeds the capture ring buffer of libtwist; a
 // dedicated thread, every 3 s (PeriodSeconds), copies the last 45 s and searches the
@@ -63,6 +68,7 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
     // the other words of each cycle), with the UTC time of each text's
     // start: for the journal and the interface
     public event Action<List<(DateTime start, CwText text)>>? CwDecoded;
+    public event Action<CwProgress>? CwProgressed;
     public const double CwEvery = 30, CwDupSeconds = 600;
     bool _live;
     public event Action<string>? Message;
@@ -271,6 +277,7 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
         _seen.Clear();
         _cwSeen.Clear();
         _cwFrom = -1;
+        _cwReading = ""; _cwReadUtc = null;
         _run = true;
         _worker = new Thread(() =>
         {
@@ -427,6 +434,7 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
     double _cwAudio;                // seconds of audio given since its last decode
     readonly List<(string call, DateTime start)> _cwSeen = new();
     readonly List<DateTime> _cwTextSeen = new();
+    string _cwReading = ""; bool _cwSure; DateTime? _cwReadUtc;
 
     // the new samples to the CW decoder, a decode every CwEvery s of audio;
     // returns the number of new spots
@@ -435,7 +443,7 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
         if (_cw is null) return 0;
         bool on; CwSettings cs;
         lock (_lock) { on = _cwOn; cs = _cwSettings; }
-        if (!on) { if (_cwFrom >= 0) { _cw.Clear(); _cwFrom = -1; } return 0; }
+        if (!on) { if (_cwFrom >= 0) { _cw.Clear(); _cwFrom = -1; _cwReading = ""; _cwReadUtc = null; } return 0; }
         int fs = _audio.Stats.Rate;
         if (fs <= 0) return 0;
         long now = Count();
@@ -452,9 +460,33 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
             _cwFrom = now;
             _cwAudio += (double)n / fs;
         }
-        if (_cwAudio < CwEvery || _cw.Held < 60) return 0;
+        if (_cwAudio < CwEvery || _cw.Held < 60)
+        {
+            CwProgressed?.Invoke(new CwProgress(_cw.Held, Math.Max(CwEvery - _cwAudio, 60 - _cw.Held), _cwReading, _cwSure, _cwReadUtc));
+            return 0;
+        }
         _cwAudio = 0;
-        var (spots, texts) = _cw.Decode(cs);
+        // its zone; and that of the OOK frames when apart (an OOK beacon
+        // keys its CW on its carrier, where its frames are; an FSK one on
+        // a tone of its own, 800 Hz usually)
+        TwlSettings ook;
+        lock (_lock) ook = _settings;
+        var zones = new List<CwSettings> { cs };
+        if (Math.Abs(ook.FCenter - cs.FCenter) > cs.Tol)
+            zones.Add(cs with { FCenter = ook.FCenter, Tol = ook.Tol });
+        var spots = new List<TwlSpot>();
+        var texts = new List<CwText>();
+        foreach (var z in zones)
+        {
+            var (sp, tx) = _cw.Decode(z);
+            spots.AddRange(sp);
+            texts.AddRange(tx);
+        }
+        // what it reads (for the status bar): a sure CALL LOC first
+        var reading = texts.Where(t => t.Kind == 0).OrderByDescending(t => t.Ok).FirstOrDefault();
+        _cwReading = reading.Text ?? ""; _cwSure = reading.Ok != 0;
+        if (_cwReading != "") _cwReadUtc = endUtc;
+        CwProgressed?.Invoke(new CwProgress(_cw.Held, CwEvery, _cwReading, _cwSure, _cwReadUtc));
         // the newest sample is at endUtc: the times from the oldest kept
         var t0 = endUtc.AddSeconds(-_cw.Held);
         int fresh = 0;

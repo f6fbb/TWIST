@@ -156,31 +156,23 @@ static double bb_energy(const bb_t *b, double t0, double t1)
     return re * re + im * im;
 }
 
-/* noise energy of a coherent sum, per sample: measured away from the
- * beacon (+-40..100 Hz) */
-static double noise_per_sample(const float *x, long n, int fs, double f)
-{
-    double tot = 0; int cnt = 0;
-    for (int o = -100; o <= 100; o += 20) {
-        if (abs(o) < 40) continue;
-        bb_t b;
-        if (bb_make(&b, x, n, fs, f + o)) return -1;
-        double L = 0.1, s = 0; int k = 0;
-        for (double t = 0; t + L < (double)b.n / BBR; t += L) { s += bb_energy(&b, t, t + L); k++; }
-        if (k) { tot += s / k / (L * fs); cnt++; }
-        free(b.C);
-    }
-    return cnt ? tot / cnt : -1;
-}
-
 /* ---------------- 1. the tone ---------------- */
-static double find_freq(const float *x, long n, int fs, double fc, double tol)
+/* the tone, and the noise beside it: the median of the averaged spectrum
+ * (Hann, 1 Hz) from 30 to 150 Hz on either side - per sample, as the
+ * detector wants it (*N0). Windowed, so that a strong carrier does not
+ * leak there; beside the tone, because the noise of a receiver is seldom
+ * white (14 to 16 dB lower near the tone than over the band, seen) */
+static int cmpd(const void *a, const void *b);
+static double find_freq(const float *x, long n, int fs, double fc, double tol, double *N0)
 {
     int N = fs;                                  /* 1 s: 1 Hz bins */
     double *in = fftw_malloc(sizeof(double) * N);
     fftw_complex *out = fftw_malloc(sizeof(fftw_complex) * (N / 2 + 1));
     double *P = calloc(N / 2 + 1, sizeof *P);
     if (!in || !out || !P) { fftw_free(in); fftw_free(out); free(P); return -1; }
+    long nseg = 0;
+    double w2 = 0;
+    for (int i = 0; i < N; i++) { double w = 0.5 - 0.5 * cos(2 * M_PI * i / N); w2 += w * w; }
     tw_fftw_lock();
     fftw_plan p = fftw_plan_dft_r2c_1d(N, in, out, FFTW_ESTIMATE);
     tw_fftw_unlock();
@@ -188,6 +180,7 @@ static double find_freq(const float *x, long n, int fs, double fc, double tol)
         for (int i = 0; i < N; i++) in[i] = x[s + i] * (0.5 - 0.5 * cos(2 * M_PI * i / N));
         fftw_execute(p);
         for (int i = 0; i <= N / 2; i++) P[i] += out[i][0] * out[i][0] + out[i][1] * out[i][1];
+        nseg++;
     }
     int lo = (int)(fc - tol), hi = (int)(fc + tol);
     if (lo < 1) lo = 1;
@@ -196,13 +189,64 @@ static double find_freq(const float *x, long n, int fs, double fc, double tol)
     for (int i = lo; i <= hi; i++) if (P[i] > P[best]) best = i;
     double a = P[best - 1], b = P[best], c = P[best + 1], den = a - 2 * b + c;
     double d = den != 0 ? (a - c) / (2 * den) : 0;              /* parabolic refinement */
+    double f = best + (fabs(d) < 1 ? d : 0);
+    /* the noise: |FFT|^2 of white noise of variance s2 is s2 * sum(w^2) */
+    double v[242]; int k = 0;
+    for (int o = 30; o <= 150; o++) {
+        int a = (int)lrint(f) - o, b2 = (int)lrint(f) + o;
+        if (a >= 1) v[k++] = P[a];
+        if (b2 <= N / 2 - 1) v[k++] = P[b2];
+    }
+    qsort(v, k, sizeof *v, cmpd);
+    *N0 = k && nseg ? v[k / 2] / (nseg * w2) : -1;
     tw_fftw_lock(); fftw_destroy_plan(p); tw_fftw_unlock();
     fftw_free(in); fftw_free(out); free(P);
-    return best + (fabs(d) < 1 ? d : 0);
+    return f;
+}
+
+/* the noise beside the tone f measured during the carriers only (steady:
+ * nothing of a keying - CW, frames - spread around the tone there): the
+ * same median of the averaged spectrum. -1 if less than 4 s of carrier */
+typedef struct { double t0, t1, A; } tune_t;     /* A: energy per sample^2 */
+static double noise_on_carriers(const float *x, long n, int fs, double f, const tune_t *tu, int nt)
+{
+    int N = fs;
+    double *in = fftw_malloc(sizeof(double) * N);
+    fftw_complex *out = fftw_malloc(sizeof(fftw_complex) * (N / 2 + 1));
+    double *P = calloc(N / 2 + 1, sizeof *P);
+    if (!in || !out || !P) { fftw_free(in); fftw_free(out); free(P); return -1; }
+    tw_fftw_lock();
+    fftw_plan p = fftw_plan_dft_r2c_1d(N, in, out, FFTW_ESTIMATE);
+    tw_fftw_unlock();
+    long nseg = 0; double w2 = 0;
+    for (int i = 0; i < N; i++) { double w = 0.5 - 0.5 * cos(2 * M_PI * i / N); w2 += w * w; }
+    for (int c = 0; c < nt; c++) {
+        long a = (long)((tu[c].t0 + 0.3) * fs), e = (long)((tu[c].t1 - 0.3) * fs);
+        if (e > n) e = n;
+        for (long s0 = a; s0 + N <= e; s0 += N / 2) {
+            for (int i = 0; i < N; i++) in[i] = x[s0 + i] * (0.5 - 0.5 * cos(2 * M_PI * i / N));
+            fftw_execute(p);
+            for (int i = 0; i <= N / 2; i++) P[i] += out[i][0] * out[i][0] + out[i][1] * out[i][1];
+            nseg++;
+        }
+    }
+    double N0 = -1;
+    if (nseg >= 8) {
+        double v[242]; int k = 0;
+        for (int o = 30; o <= 150; o++) {
+            int a = (int)lrint(f) - o, b2 = (int)lrint(f) + o;
+            if (a >= 1) v[k++] = P[a];
+            if (b2 <= N / 2 - 1) v[k++] = P[b2];
+        }
+        qsort(v, k, sizeof *v, cmpd);
+        if (k) N0 = v[k / 2] / (nseg * w2);
+    }
+    tw_fftw_lock(); fftw_destroy_plan(p); tw_fftw_unlock();
+    fftw_free(in); fftw_free(out); free(P);
+    return N0;
 }
 
 /* ---------------- 2. the carriers ---------------- */
-typedef struct { double t0, t1, A; } tune_t;     /* A: energy per sample^2 */
 static int find_tunes(const bb_t *b, double N0, tune_t *tu, int max)
 {
     /* coherent 0.5 s blocks, their mean over 4 s; the level of the
@@ -1106,10 +1150,9 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
 {
     memset(r, 0, sizeof *r);
     if (n < 20L * fs || fs < 2000) return 0;
-    double f = find_freq(x, n, fs, fc, tol);
-    if (f < 0) return -1;
-    double N0 = noise_per_sample(x, n, fs, f);
-    if (N0 < 0) return -1;
+    double N0;
+    double f = find_freq(x, n, fs, fc, tol, &N0);
+    if (f < 0 || N0 < 0) return -1;
     if (N0 == 0) return 0;                                  /* digital silence */
     bb_t b;
     if (bb_make(&b, x, n, fs, f)) return -1;
@@ -1123,6 +1166,20 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
     tune_t tu[MAXSEG];
     int nt = find_tunes(&b, N0, tu, MAXSEG);
     if (nt < 0) { rc = -1; goto out; }
+    if (nt > 0) {                         /* the noise again, on the carriers */
+        /* (the steady ones only: a keyed stretch taken for a carrier is
+         * weaker on average - 3 dB and more) */
+        tune_t st[MAXSEG]; int k = 0; double amax = 0;
+        for (int i = 0; i < nt; i++) if (tu[i].A > amax) amax = tu[i].A;
+        for (int i = 0; i < nt; i++) if (tu[i].A >= 0.6 * amax) st[k++] = tu[i];
+        double n2 = noise_on_carriers(x, n, fs, f, st, k);
+        if (n2 > 0) {
+            V("noise on the carriers %.3g per sample (%.1f dB from the whole)\n", n2, 10 * log10(n2 / N0));
+            N0 = n2;
+            nt = find_tunes(&b, N0, tu, MAXSEG);
+            if (nt < 0) { rc = -1; goto out; }
+        }
+    }
     for (int i = 0; i < nt; i++)
         V("carrier %.2f - %.2f s, level %.1f dB in 2500 Hz\n", tu[i].t0, tu[i].t1,
           10 * log10(2 * tu[i].A / (N0 * 2500.0 / (fs / 2.0)) + 1e-30));
