@@ -60,7 +60,7 @@ case ":$PATH:" in *":$bindir:"*) ;; *) echo "  ($bindir is not in your PATH: sta
 
 # what the program needs from the system
 missing=""
-for f in "$dest"/libtwcore.so "$dest"/libtwist.so "$dest"/libopera.so "$dest"/libpi4.so "$dest/outils/twistd"; do
+for f in "$dest"/libtwcore.so "$dest"/libtwist.so "$dest"/libopera.so "$dest"/libpi4.so "$dest"/libcw.so "$dest/outils/twistd"; do
     ldd "$f" 2>/dev/null | grep -q "not found" && missing="$missing $(ldd "$f" | awk '/not found/ {print $1}')"
 done
 missing=$(echo $missing | tr ' ' '\n' | sort -u | tr '\n' ' '); missing=$(echo $missing)

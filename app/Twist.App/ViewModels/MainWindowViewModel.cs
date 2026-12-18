@@ -19,6 +19,7 @@ public sealed partial class SpotViewModel : ObservableObject
     public string ProtoText => Engine.Label(Proto) + (Deep ? " *" : "");
     public bool IsClassic => Proto == TwlProto.Classic;      // colour: TextBlock.proto.classic (App.axaml)
     public bool IsPi4 => Proto == TwlProto.Pi4;              // colour: TextBlock.proto.pi4
+    public bool IsCw => Proto == TwlProto.Cw;                // colour: TextBlock.proto.cw
     public bool Deep { get; init; }
     // (a PI4 locator line: its callsign can be given later, CallGuessed)
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CallText))] private string _call = "";
@@ -90,10 +91,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     // the optional protocols: shown only when their library is installed
     public bool HasClassic => Engine.HasClassic;
     public bool HasPi4 => Engine.HasPi4;
+    public bool HasCw => Engine.HasCw;
     [ObservableProperty] private bool _searchClassic = true;
     [ObservableProperty] private bool _searchTwistS = true;
     [ObservableProperty] private bool _searchTwistL = true;
     [ObservableProperty] private bool _searchPi4;
+    [ObservableProperty] private bool _searchCw;
     [ObservableProperty] private string _centerHz = "1500";
     [ObservableProperty] private string _widthHz = "200";
     [ObservableProperty] private string _radioFrequency = "144,489 000";
@@ -152,6 +155,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         else if (what == "twistS") SearchTwistS = !SearchTwistS;
         else if (what == "twistL") SearchTwistL = !SearchTwistL;
         else if (what == "pi4") SearchPi4 = !SearchPi4;
+        else if (what == "cw") SearchCw = !SearchCw;
         else if (what == "tech") ShowTech = !ShowTech;
     }
 
@@ -272,6 +276,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         _rx.KeepPass = KeepWav;
         _rx.Pi4Seen += (c, t) => Dispatcher.UIThread.Post(() => OnPi4Active(c, t));
         _rx.KeyedSeen += (k, t) => Dispatcher.UIThread.Post(() => OnKeyed(k, t));
+        _rx.CwDecoded += l => Dispatcher.UIThread.Post(() => OnCw(l));
         ApplySettings();
 
         var fast = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
@@ -401,6 +406,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     partial void OnSearchTwistSChanged(bool value) => ApplySettings();
     partial void OnSearchTwistLChanged(bool value) => ApplySettings();
     partial void OnSearchPi4Changed(bool value) => ApplySettings();
+    partial void OnSearchCwChanged(bool value) => ApplySettings();
     partial void OnCenterHzChanged(string value) => ApplySettings();
     partial void OnWidthHzChanged(string value) => ApplySettings();
     partial void OnRadioFrequencyChanged(string value)
@@ -426,7 +432,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (_loading) return;
         var d = _cfg.Current.Decoding;
-        d.Classic = SearchClassic; d.TwistS = SearchTwistS; d.TwistL = SearchTwistL; d.Pi4 = SearchPi4;
+        d.Classic = SearchClassic; d.TwistS = SearchTwistS; d.TwistL = SearchTwistL; d.Pi4 = SearchPi4; d.Cw = SearchCw;
         if (Num(CenterHz) is double c && c > 100 && c < 5000) d.CenterHz = c;
         if (Num(WidthHz) is double w && w >= 10 && w <= 2000) d.WidthHz = w;
         WfCenter = d.CenterHz;
@@ -447,6 +453,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         s.Tol = d.WidthHz;
         s.SpreadHz = d.SpreadHz;
         _rx.Settings = s;
+        _rx.CwOn = d.Cw && Engine.HasCw;
+        var cs = _rx.CwSettings;
+        cs.FCenter = d.CwCenterHz;
+        cs.Tol = d.CwWidthHz;
+        _rx.CwSettings = cs;
         _rx.KnownCalls = LocatorBook.CallsOnly(_cfg.Station.KnownCalls);   // (without the locators of the list)
         _rx.PeriodSeconds = d.PassSeconds;
         _rx.ChainDelaySeconds = d.ChainDelaySeconds;
@@ -465,6 +476,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         SearchTwistS = p.Decoding.TwistS;
         SearchTwistL = p.Decoding.TwistL;
         SearchPi4 = p.Decoding.Pi4;
+        SearchCw = p.Decoding.Cw;
         CenterHz = p.Decoding.CenterHz.ToString("0.#", Inv);
         WidthHz = p.Decoding.WidthHz.ToString("0.#", Inv);
         WfCenter = p.Decoding.CenterHz;
@@ -646,7 +658,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (_rx is null) { FooterZone = ""; FooterSource = L.T("pas de décodage"); FooterCsv = ""; return; }
         var s = _rx.Settings;
         FooterZone = $"Zone {s.FCenter - s.Tol:0} – {s.FCenter + s.Tol:0} Hz"
-                     + (s.Protocols.HasFlag(TwlProto.Pi4) ? $" · PI4 {s.Pi4FCenter - s.Pi4Tol:0} – {s.Pi4FCenter + s.Pi4Tol:0} Hz" : "");
+                     + (s.Protocols.HasFlag(TwlProto.Pi4) ? $" · PI4 {s.Pi4FCenter - s.Pi4Tol:0} – {s.Pi4FCenter + s.Pi4Tol:0} Hz" : "")
+                     + (_rx.CwOn ? $" · CW {_rx.CwSettings.FCenter - _rx.CwSettings.Tol:0} – {_rx.CwSettings.FCenter + _rx.CwSettings.Tol:0} Hz" : "");
         FooterSource = _rx.Running ? L.F("Réception : {0} · passe toutes les {1:0.#} s", _rx.SourceName, _rx.PeriodSeconds) : L.T("Réception arrêtée");
         FooterCsv = _cfg.Reports.CsvLog ? L.F("Journal CSV : {0}", _csv.PathFor(DateTime.UtcNow)) : L.T("Journal CSV : arrêté (Réglages › Rapports)");
     }
@@ -817,9 +830,30 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
     bool _csvFailed;
 
-    // duration of a frame (s): chips for the OOK frames, 146 symbols of 1/6 s for PI4
+    // duration of a frame (s): chips for the OOK frames, 146 symbols of 1/6 s
+    // for PI4; CW: its spot is dated at the start of the message's last copy
     public static double FrameSeconds(TwlProto p) =>
-        p == TwlProto.Pi4 ? 146.0 / 6.0 : LibTwist.FrameChips(p) * LibTwist.ChipSeconds();
+        p == TwlProto.Pi4 ? 146.0 / 6.0 : p == TwlProto.Cw ? 0 : LibTwist.FrameChips(p) * LibTwist.ChipSeconds();
+
+    // The texts of a CW decode (Services/Receiver): the other words of each
+    // cycle (telemetry), sure, once each, in the journal; the beacon's
+    // CALL LOC itself comes as a spot when sure. Not sure yet: what the
+    // decoder reads, with the technical information shown.
+    void OnCw(List<(DateTime start, CwText text)> list)
+    {
+        string? call = null;
+        foreach (var (start, t) in list)
+        {
+            if (t.Kind == 0)
+            {
+                call = t.Ok != 0 ? t.Text.Split(' ')[0] : null;
+                if (t.Ok == 0 && _cfg.Interface.ShowTech)
+                    Log(L.F("CW : lecture en cours {0} ({1:0} wpm, {2:0} dB, {3:0} Hz)", t.Text, t.Wpm, t.Snr, t.Freq));
+                continue;
+            }
+            Log(L.F("CW {0} {1:HH:mm:ss} : {2}", call ?? "?", NearestSecond(start), t.Text));
+        }
+    }
 
     // start times are shown to the nearest second: a frame sent on the
     // second and decoded 30 ms early reads :00, not :59 of the minute before

@@ -20,6 +20,10 @@ public sealed record PassInfo(DateTime EndUtc, double Seconds, int Spots, double
 // frames that ENDED since the previous pass (twl_decode_recent); a
 // frame seen by two passes is reported once.
 //
+// The CW of beacons (libcw) needs several minutes of audio: each pass
+// gives it the samples that came since the previous one (it keeps them
+// itself), and every 30 s of audio it decodes them all.
+//
 // All the decoding runs in that single thread (FFTW is not thread-safe);
 // the interface only receives events, and reads the level meter.
 // Events are raised on the worker thread: the interface posts them to
@@ -55,13 +59,21 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
     // PI4 frames in progress (Services/Pi4Activity): their carriers, before KeyedSeen
     public event Action<List<double>, DateTime>? Pi4Seen;
     public const double KeyedWindow = 8.0, KeyedZ = 6.5;
+    // The texts of each CW decode (the beacon's CALL LOC, sure or not, and
+    // the other words of each cycle), with the UTC time of each text's
+    // start: for the journal and the interface
+    public event Action<List<(DateTime start, CwText text)>>? CwDecoded;
+    public const double CwEvery = 30, CwDupSeconds = 600;
     bool _live;
     public event Action<string>? Message;
 
     readonly TwistAudio _audio = new();
     readonly TwistDecoder _dec = new();
+    readonly CwDecoder? _cw = LibTwist.HasCw ? new CwDecoder() : null;
     readonly object _lock = new();
     TwlSettings _settings;
+    bool _cwOn;
+    CwSettings _cwSettings;
     string _known = "";
     Thread? _worker;
     volatile bool _run;
@@ -84,6 +96,19 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
     public Receiver()
     {
         LibTwist.SettingsDefault(out _settings);
+        _cwSettings = _cw is not null ? CwDecoder.DefaultSettings() : new CwSettings { FCenter = 800, Tol = 300, Keep = 600 };
+    }
+
+    // The CW: searched or not, its settings (any thread)
+    public bool CwOn
+    {
+        get { lock (_lock) return _cwOn && _cw is not null; }
+        set { lock (_lock) _cwOn = value; }
+    }
+    public CwSettings CwSettings
+    {
+        get { lock (_lock) return _cwSettings; }
+        set { lock (_lock) _cwSettings = value; }
     }
 
     // Settings for the next passes (any thread).
@@ -244,6 +269,8 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
     void StartWorker(Action loop)
     {
         _seen.Clear();
+        _cwSeen.Clear();
+        _cwFrom = -1;
         _run = true;
         _worker = new Thread(() =>
         {
@@ -354,15 +381,22 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
         string known;
         lock (_lock) { s = _settings; known = _known; }
         // shorter than the shortest frame searched (OOK 30.6 s, PI4 24.3 s)
-        if (n < (s.Protocols.HasFlag(TwlProto.Pi4) ? 24.5 : 31) * fs) return;
+        var sw = Stopwatch.StartNew();
+        int cwNew = CwPass(endUtc, delay);
+        if (n < (s.Protocols.HasFlag(TwlProto.Pi4) ? 24.5 : 31) * fs
+            || (s.Protocols & (TwlProto.All | TwlProto.Pi4)) == 0)       // (only the CW searched)
+        {
+            sw.Stop();
+            if (cwNew > 0 || n >= 31 * fs) PassDone?.Invoke(new PassInfo(endUtc, sw.Elapsed.TotalSeconds, cwNew, (double)n / fs));
+            return;
+        }
         if (_knownApplied != known) { _dec.SetKnown(known); _knownApplied = known; }
 
         var samples = n == buf.Length ? buf : buf[..n];
-        var sw = Stopwatch.StartNew();
         var spots = _dec.DecodeRecent(samples, fs, s, Math.Max(Lookback, PeriodSeconds + 1));
         sw.Stop();
         var t0 = endUtc.AddSeconds(-(double)n / fs);
-        int fresh = 0;
+        int fresh = cwNew;
         var news = new List<Spot>();
         foreach (var p in spots)
         {
@@ -388,6 +422,72 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
     }
     string? _knownApplied;
 
+    // ---- the CW (libcw) ----
+    long _cwFrom = -1;              // the count of samples given to it so far
+    double _cwAudio;                // seconds of audio given since its last decode
+    readonly List<(string call, DateTime start)> _cwSeen = new();
+    readonly List<DateTime> _cwTextSeen = new();
+
+    // the new samples to the CW decoder, a decode every CwEvery s of audio;
+    // returns the number of new spots
+    int CwPass(DateTime endUtc, double delay)
+    {
+        if (_cw is null) return 0;
+        bool on; CwSettings cs;
+        lock (_lock) { on = _cwOn; cs = _cwSettings; }
+        if (!on) { if (_cwFrom >= 0) { _cw.Clear(); _cwFrom = -1; } return 0; }
+        int fs = _audio.Stats.Rate;
+        if (fs <= 0) return 0;
+        long now = Count();
+        long cap = (long)((KeepSeconds - 2) * fs);
+        if (_cwFrom < 0 || now < _cwFrom) { _cw.Clear(); _cwFrom = Math.Max(0, now - cap); _cwAudio = 0; }   // start, or the capture restarted
+        long n = now - _cwFrom;
+        if (n > cap) { _cw.Clear(); n = cap; _cwAudio = 0; }                         // fell behind the ring: a gap
+        if (n > 0)
+        {
+            var buf = new float[n];
+            int got = _audio.Last(buf);
+            if (Count() != now || got != n) return 0;                               // a block came in: next pass
+            _cw.Push(buf, (int)n, fs);
+            _cwFrom = now;
+            _cwAudio += (double)n / fs;
+        }
+        if (_cwAudio < CwEvery || _cw.Held < 60) return 0;
+        _cwAudio = 0;
+        var (spots, texts) = _cw.Decode(cs);
+        // the newest sample is at endUtc: the times from the oldest kept
+        var t0 = endUtc.AddSeconds(-_cw.Held);
+        int fresh = 0;
+        foreach (var p in spots)
+        {
+            var start = t0.AddSeconds(p.Start);
+            // one spot per callsign every CwDupSeconds at most: each decode
+            // reads the same minutes again
+            if (_cwSeen.Exists(x => x.call == p.Call && Math.Abs((x.start - start).TotalSeconds) < CwDupSeconds)) continue;
+            if (_cwSeen.Count >= 64) _cwSeen.RemoveAt(0);
+            _cwSeen.Add((p.Call, start));
+            fresh++;
+            SpotDecoded?.Invoke(new Spot(start, TwlProto.Cw, p.Call, p.Loc ?? "", p.Snr, p.Freq, false, delay));
+        }
+        // the texts: the other words of each cycle once (their start), the
+        // beacon's CALL LOC each time
+        var list = new List<(DateTime, CwText)>();
+        foreach (var t in texts)
+        {
+            var start = t0.AddSeconds(t.Start);
+            if (t.Kind == 1)
+            {
+                if (_cwTextSeen.Exists(x => Math.Abs((x - start).TotalSeconds) < DupSeconds)) continue;
+                if (t.Ok == 0) continue;             // doubtful: a later decode may have the whole cycle
+                if (_cwTextSeen.Count >= 256) _cwTextSeen.RemoveAt(0);
+                _cwTextSeen.Add(start);
+            }
+            list.Add((start, t));
+        }
+        if (list.Count > 0) CwDecoded?.Invoke(list);
+        return fresh;
+    }
+
     bool Seen(TwlProto p, string call, DateTime start)
     {
         foreach (var s in _seen)
@@ -404,5 +504,6 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
         Stop();
         _audio.Dispose();
         _dec.Dispose();
+        _cw?.Dispose();
     }
 }

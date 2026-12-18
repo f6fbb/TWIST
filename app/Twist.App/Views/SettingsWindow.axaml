@@ -177,6 +177,7 @@
             <CheckBox IsChecked="{Binding SearchTwistS}">TWIST S</CheckBox>
             <CheckBox IsChecked="{Binding SearchTwistL}">TWIST L</CheckBox>
             <CheckBox IsVisible="{Binding HasPi4}" IsChecked="{Binding SearchPi4}">PI4</CheckBox>
+            <CheckBox IsVisible="{Binding HasCw}" IsChecked="{Binding SearchCw}">CW (balises)</CheckBox>
           </StackPanel>
           <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
             <StackPanel Classes="field"><TextBlock Text="Centre (Hz)" /><TextBox Classes="mono" Text="{Binding CenterHz}" /></StackPanel>
@@ -190,6 +191,14 @@
             </Grid>
             <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12"
                        Text="PI4 (OZ2M) : 4 tons espacés de 234 Hz, émis à la seconde 0 de la minute ; sa zone est la sienne (porteuse au sens OZ2M, d'habitude 800 Hz). Une balise qui alterne indicatif et « /locator » : le locator est rattaché à l'indicatif reçu juste avant sur la même fréquence." />
+          </StackPanel>
+          <StackPanel Spacing="6" IsVisible="{Binding HasCw}">
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
+              <StackPanel Classes="field"><TextBlock Text="CW : tonalité (Hz)" /><TextBox Classes="mono" Text="{Binding CwCenterHz}" IsEnabled="{Binding SearchCw}" /></StackPanel>
+              <StackPanel Classes="field" Grid.Column="1"><TextBlock Text="CW : largeur ± (Hz)" /><TextBox Classes="mono" Text="{Binding CwWidthHz}" IsEnabled="{Binding SearchCw}" /></StackPanel>
+            </Grid>
+            <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12"
+                       Text="CW des balises qui émettent aussi une porteuse longue (« tune », 3 s ou plus) à chaque cycle, comme le TWIST-Keyer : les copies du message sont additionnées sur plusieurs cycles (environ 10 minutes d'audio), puis l'indicatif et le locator ne sont donnés que s'ils sont sûrs. Tonalité : celle du CW (800 Hz pour une balise FSK, celle de la porteuse pour une balise OOK). La télémétrie, qui change d'un cycle à l'autre, va dans le journal." />
           </StackPanel>
           <StackPanel Classes="field">
             <TextBlock Text="Étalement (Hz) — 0 pour une porteuse propre" />

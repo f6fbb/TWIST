@@ -1,0 +1,48 @@
+/*
+ * cwdec.h - The CW decoder of beacons (libcw, cwd): for beacons that send
+ * a CW message, repeated, and a long carrier ("tune", 3 s or more) in
+ * each cycle - the TWIST-Keyer and FbBalise do. The carriers are the
+ * anchors of time and of level; the copies of the message, within a
+ * cycle and from cycle to cycle, are added up (sums of log-likelihoods)
+ * before decoding with the syntax of a beacon (CALL LOC), and the result
+ * is checked: every character must be sure, the cycles must agree.
+ * Words that change from one cycle to the next (telemetry) are decoded
+ * from their own cycle only.
+ *
+ * Internal to the library and to cwd; the API is libcw.h.
+ */
+#ifndef CWDEC_H
+#define CWDEC_H
+
+#include <stdio.h>
+
+#define CW_MAX_TEXTS 64
+#define CW_TEXT_LEN  48
+
+typedef struct {
+    double t0;                   /* the cycle's start (end of its carrier), s */
+    char   text[CW_TEXT_LEN];    /* its other words; doubtful ones in lower case */
+    int    ok;                   /* every character sure */
+} cw_text_t;
+
+typedef struct {
+    double freq;                 /* the beacon's tone, Hz (0: none found)     */
+    double snr;                  /* the carriers' level, dB in 2500 Hz        */
+    double unit;                 /* the Morse unit, s (1.2 / wpm)             */
+    int    ncarriers;
+    char   fixed[CW_TEXT_LEN];   /* "CALL LOC" (doubtful characters in lower
+                                    case), "" if none                         */
+    int    fixed_ok;             /* accepted: sure and confirmed by the cycles */
+    double t0, t1;               /* the last copy of the fixed words, s       */
+    int    ntext;
+    cw_text_t text[CW_MAX_TEXTS];/* the other words, cycle by cycle           */
+} cw_result_t;
+
+/* Analyses n samples x (mono, any scale) at fs Hz, the tone searched in
+ * fc +/- tol Hz. log: details of each step, or NULL. Times are in seconds
+ * from x[0]. Returns 0 (r->fixed[0] == 0 if nothing was decoded), -1 if
+ * out of memory. Reentrant. */
+int cw_analyse(const float *x, long n, int fs, double fc, double tol,
+               cw_result_t *r, FILE *log);
+
+#endif

@@ -29,6 +29,7 @@
             <MenuItem Header="TWIST S" ToggleType="CheckBox" IsChecked="{Binding SearchTwistS, Mode=OneWay}" Command="{Binding ToggleCommand}" CommandParameter="twistS" />
             <MenuItem Header="TWIST L" ToggleType="CheckBox" IsChecked="{Binding SearchTwistL, Mode=OneWay}" Command="{Binding ToggleCommand}" CommandParameter="twistL" />
             <MenuItem Header="PI4" IsVisible="{Binding HasPi4}" ToggleType="CheckBox" IsChecked="{Binding SearchPi4, Mode=OneWay}" Command="{Binding ToggleCommand}" CommandParameter="pi4" />
+            <MenuItem Header="CW" IsVisible="{Binding HasCw}" ToggleType="CheckBox" IsChecked="{Binding SearchCw, Mode=OneWay}" Command="{Binding ToggleCommand}" CommandParameter="cw" />
             <Separator />
             <MenuItem Header="Décodage actif" ToggleType="CheckBox" IsChecked="{Binding DecodingActive, Mode=OneWay}" Command="{Binding ToggleCommand}" CommandParameter="decoding" />
             <Separator />
@@ -140,6 +141,7 @@
           <ToggleButton Classes="chip" IsChecked="{Binding SearchTwistS}">TWIST S</ToggleButton>
           <ToggleButton Classes="chip" IsChecked="{Binding SearchTwistL}">TWIST L</ToggleButton>
           <ToggleButton Classes="chip" IsVisible="{Binding HasPi4}" IsChecked="{Binding SearchPi4}">PI4</ToggleButton>
+          <ToggleButton Classes="chip" IsVisible="{Binding HasCw}" IsChecked="{Binding SearchCw}">CW</ToggleButton>
         </StackPanel>
         <StackPanel Classes="pair">
           <TextBlock Classes="muted" Text="Centre" />
@@ -318,7 +320,7 @@
               <DataGridTemplateColumn Header="Protocole" Width="Auto">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:SpotViewModel">
-                    <TextBlock Margin="12,0" VerticalAlignment="Center" Classes="proto" Classes.classic="{Binding IsClassic}" Classes.pi4="{Binding IsPi4}" Text="{Binding ProtoText}" />
+                    <TextBlock Margin="12,0" VerticalAlignment="Center" Classes="proto" Classes.classic="{Binding IsClassic}" Classes.pi4="{Binding IsPi4}" Classes.cw="{Binding IsCw}" Text="{Binding ProtoText}" />
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>

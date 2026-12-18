@@ -28,6 +28,7 @@ set(TW_TWIST   core/twist.c core/ldpc.c)
 set(TW_PI4     core/pi4pipe.c core/pi4sync.c core/pi4demod.c core/pi4dec.c core/pi4snr.c
                core/pi4mettab.c core/pi4resample.c core/pi4enc.c core/fano.c core/tab.c)
 set(TW_PIPE    core/twpipe.c core/twdec.c)
+set(TW_CW      core/libcw.c core/cwdec.c core/twbb.c)
 
 find_package(FFTW3 CONFIG QUIET)
 if(NOT FFTW3_FOUND)
@@ -89,7 +90,7 @@ function(tw_link t)
     endif()
 endfunction()
 
-# A library: libtwcore, libtwist, libopera, libpi4 (.dll on Windows too:
+# A library: libtwcore, libtwist, libopera, libpi4, libcw (.dll on Windows too:
 # twist.dll would clash with the application's Twist.dll)
 function(tw_library t)
     add_library(${t} SHARED ${ARGN})
@@ -110,10 +111,12 @@ tw_library(opera core/twcl.c ${TW_PIPE} ${TW_CLASSIC} ${TW_COMMON})
 target_compile_definitions(opera PRIVATE TW_WITH_CLASSIC=1)
 tw_library(pi4 core/libpi4.c ${TW_PIPE} ${TW_PI4} ${TW_COMMON})
 target_compile_definitions(pi4 PRIVATE TW_WITH_PI4=1)
+tw_library(cw ${TW_CW})
 set_target_properties(twcore PROPERTIES PUBLIC_HEADER "core/twltypes.h;core/twcore.h")
 set_target_properties(twist PROPERTIES PUBLIC_HEADER core/libtwist.h)
 set_target_properties(opera PROPERTIES PUBLIC_HEADER core/twcl.h)
 set_target_properties(pi4 PROPERTIES PUBLIC_HEADER core/libpi4.h)
+set_target_properties(cw PROPERTIES PUBLIC_HEADER core/libcw.h)
 
 # The decoders: twistd and operad from one source (cli/twistd.c, built
 # with its protocol), pi4d its own
@@ -125,6 +128,10 @@ tw_link(operad)
 target_compile_definitions(operad PRIVATE TW_WITH_CLASSIC=1)
 add_executable(pi4d cli/pi4d.c core/pi4iqscan.c core/pi4iqmix.c ${TW_PI4} ${TW_COMMON})
 tw_link(pi4d)
+# cwd: libcw's objects linked in (not the library), its API not imported
+add_executable(cwd cli/cwd.c core/wavread.c ${TW_CW})
+tw_link(cwd)
+target_compile_definitions(cwd PRIVATE TWL_STATIC)
 
 # twistenc: the encoders and the transmitter; twistlive: through the libraries
 add_executable(twistenc cli/twistenc.c core/twtx.c core/twcall.c ${TW_TWIST}
@@ -134,6 +141,6 @@ add_executable(twistlive cli/twistlive.c core/wavread.c)
 tw_link(twistlive)
 target_link_libraries(twistlive PRIVATE twcore twist opera pi4)
 
-install(TARGETS twistd operad pi4d twcore twist opera pi4
+install(TARGETS twistd operad pi4d cwd twcore twist opera pi4 cw
         RUNTIME DESTINATION bin LIBRARY DESTINATION lib ARCHIVE DESTINATION lib
         PUBLIC_HEADER DESTINATION include)

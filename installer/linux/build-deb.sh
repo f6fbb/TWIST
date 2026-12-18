@@ -57,12 +57,12 @@ Recommends: libhamlib-utils
 Section: hamradio
 Priority: optional
 Homepage: https://github.com/f6fbb/TWIST
-Description: weak-signal beacons: TWIST, OPERA and PI4, receive and transmit
+Description: weak-signal beacons: TWIST, OPERA, PI4 and CW, receive and transmit
  TWIST Console receives and transmits the amateur radio weak-signal beacon
- modes TWIST (S and L frames), OPERA and PI4: continuous decoding of the
+ modes TWIST (S and L frames), OPERA, PI4 and the CW of beacons: continuous decoding of the
  sound card or of WAV files, waterfall, spots list and journal,
  publication (MQTT, fbbspots), radio through Hamlib (rigctld), beacon
- sequences. With the command-line decoders twistd, operad and pi4d
+ sequences. With the command-line decoders twistd, operad, pi4d and cwd
  (/opt/twist-console/outils).
 CTRL
 

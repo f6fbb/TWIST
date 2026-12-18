@@ -402,6 +402,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         var d = p.Decoding;
         SearchClassic = d.Classic; SearchTwistS = d.TwistS; SearchTwistL = d.TwistL;
         SearchPi4 = d.Pi4; Pi4CenterHz = N(d.Pi4CenterHz); Pi4WidthHz = N(d.Pi4WidthHz);
+        SearchCw = d.Cw; CwCenterHz = N(d.CwCenterHz); CwWidthHz = N(d.CwWidthHz);
         CenterHz = N(d.CenterHz); WidthHz = N(d.WidthHz);
         SpreadHz = N(d.SpreadHz); PassPeriod = N(d.PassSeconds);
         ChainDelay = N(d.ChainDelaySeconds);
@@ -515,6 +516,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _searchPi4;
     [ObservableProperty] private string _pi4CenterHz = "800";
     [ObservableProperty] private string _pi4WidthHz = "150";
+    [ObservableProperty] private bool _searchCw;
+    [ObservableProperty] private string _cwCenterHz = "800";
+    [ObservableProperty] private string _cwWidthHz = "300";
     [ObservableProperty] private string _centerHz;
     [ObservableProperty] private string _widthHz;
     [ObservableProperty] private string _spreadHz;
@@ -523,6 +527,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string ClassicLabel => Engine.Label(TwlProto.Classic);
     public bool HasClassic => Engine.HasClassic;
     public bool HasPi4 => Engine.HasPi4;
+    public bool HasCw => Engine.HasCw;
     // Balise
     [ObservableProperty] private string _maxTx;
     [ObservableProperty] private string _tuneStop;
@@ -661,10 +666,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         p.Radio.FrequencyMHz = Get(ManualFreq, 0, 300000, 2, L.T("Fréquence de la radio (MHz)"));
 
         var d = p.Decoding;
-        d.Classic = SearchClassic; d.TwistS = SearchTwistS; d.TwistL = SearchTwistL; d.Pi4 = SearchPi4;
+        d.Classic = SearchClassic; d.TwistS = SearchTwistS; d.TwistL = SearchTwistL; d.Pi4 = SearchPi4; d.Cw = SearchCw;
         d.CenterHz = Get(CenterHz, 100, 5000, 3, L.T("Centre"));
         d.Pi4CenterHz = Get(Pi4CenterHz, 300, 4000, 3, L.T("PI4 : porteuse"));
         d.Pi4WidthHz = Get(Pi4WidthHz, 10, 1000, 3, L.T("PI4 : largeur"));
+        d.CwCenterHz = Get(CwCenterHz, 300, 4000, 3, L.T("CW : tonalité"));
+        d.CwWidthHz = Get(CwWidthHz, 20, 1000, 3, L.T("CW : largeur"));
+        if (d.CwCenterHz - d.CwWidthHz < 100) _bad ??= (3, L.T("CW : la zone descend sous 100 Hz"));
         d.WidthHz = Get(WidthHz, 10, 2000, 3, L.T("Largeur"));
         d.SpreadHz = Get(SpreadHz, 0, 100, 3, L.T("Étalement"));
         d.PassSeconds = Get(PassPeriod, 1, 15, 3, L.T("Période des passes"));

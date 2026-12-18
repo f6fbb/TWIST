@@ -144,7 +144,6 @@
   "Monter": "Move up",
   "Mot de passe": "Password",
   "Moteur : absent — ": "Engine: missing — ",
-  "Bibliothèques : libtwcore, libtwist {0} (API {1}) ; libopera {2} ; libpi4 {3}": "Libraries: libtwcore, libtwist {0} (API {1}); libopera {2}; libpi4 {3}",
   "présente": "present",
   "absente": "missing",
   "Niveau de sortie": "Output level",
@@ -699,5 +698,19 @@
   "Appliquer": "Apply",
   "Enregistre et applique les réglages sans fermer la fenêtre (par exemple pour essayer une autre entrée audio)": "Saves and applies the settings without closing the window (to try another audio input, say)",
   "Relancer": "Run again",
-  "Diagnostic fbbspots…": "fbbspots diagnostic…"
+  "Diagnostic fbbspots…": "fbbspots diagnostic…",
+
+  // 1.1 (CW of beacons)
+  "CW": "CW",
+  "Décodeur CW des balises (cycles additionnés, syntaxe indicatif + locator) : F6FBB.": "CW decoder of beacons (cycles added up, callsign + locator syntax): F6FBB.",
+  "Bibliothèques : libtwcore, libtwist {0} (API {1}) ; libopera {2} ; libpi4 {3} ; libcw {4}": "Libraries: libtwcore, libtwist {0} (API {1}); libopera {2}; libpi4 {3}; libcw {4}",
+  "CW (balises)": "CW (beacons)",
+  "CW : tonalité (Hz)": "CW: tone (Hz)",
+  "CW : largeur ± (Hz)": "CW: width ± (Hz)",
+  "CW : tonalité": "CW: tone",
+  "CW : largeur": "CW: width",
+  "CW : la zone descend sous 100 Hz": "CW: the zone goes below 100 Hz",
+  "CW des balises qui émettent aussi une porteuse longue (« tune », 3 s ou plus) à chaque cycle, comme le TWIST-Keyer : les copies du message sont additionnées sur plusieurs cycles (environ 10 minutes d'audio), puis l'indicatif et le locator ne sont donnés que s'ils sont sûrs. Tonalité : celle du CW (800 Hz pour une balise FSK, celle de la porteuse pour une balise OOK). La télémétrie, qui change d'un cycle à l'autre, va dans le journal.": "CW of beacons that also send a long carrier (\"tune\", 3 s or more) in each cycle, as the TWIST-Keyer does: the copies of the message are added up over several cycles (about 10 minutes of audio), then the callsign and the locator are given only when sure. Tone: that of the CW (800 Hz for an FSK beacon, that of the carrier for an OOK one). The telemetry, which changes from one cycle to the next, goes to the journal.",
+  "CW : lecture en cours {0} ({1:0} wpm, {2:0} dB, {3:0} Hz)": "CW: reading so far {0} ({1:0} wpm, {2:0} dB, {3:0} Hz)",
+  "CW {0} {1:HH:mm:ss} : {2}": "CW {0} {1:HH:mm:ss}: {2}"
 }

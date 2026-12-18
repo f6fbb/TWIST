@@ -1,7 +1,7 @@
 # Changelog
 
 TWIST Console and its libraries have one version number; the
-command-line decoders (twistd, operad, pi4d) each have their own
+command-line decoders (twistd, operad, pi4d, cwd) each have their own
 (cli/versions.h), raised only when they change. Each version of TWIST
 Console has its section below, `## [version] - date`: the CI takes it as
 the text of the Release and of the update offered by the program. The
@@ -9,6 +9,31 @@ changes not released yet go under `## [Unreleased]`, renamed at the
 Release.
 
 ## [Unreleased]
+
+### CW of beacons
+- A new protocol: the CW message of beacons that also send a long
+  carrier ("tune", 3 s or more) in each cycle, as the TWIST-Keyer and
+  FbBalise do - alone, or with TWIST, OPERA, PI4 frames; the CW on its
+  own tone (FSK beacon) or on the carrier's (OOK beacon). The copies of
+  the message are added up over several cycles before decoding, then the
+  callsign and the locator are given only when sure (every character,
+  and the cycles agreeing). In simulations, at 15 wpm: right down to
+  -18 dB (2500 Hz) with 8 cycles (about 8 minutes), -14 dB with 2, where
+  a classic CW decoder needs about -10 dB; no false decode accepted.
+  Telemetry, which changes from one cycle to the next, is decoded from
+  its own cycle and goes to the journal.
+- `libcw` (`core/libcw.h`, `cwl_`): the decoder, with its own settings
+  (the tone of the CW, 800 Hz by default, and the width of its search);
+  it keeps the audio itself (10 minutes). `TWL_PROTO_CW` in twltypes.h.
+- `cwd` 1.0.0: the command-line decoder of WAV files.
+- TWIST Console: CW in Réception, in the toolbar and in Réglages ›
+  Décodage (off by default; tone and width); its spots in the list, the
+  journal and fbbspots / MQTT (mode "CW"), one per beacon every
+  10 minutes at most.
+- Windows installer: CW is a component, checked by default; the update
+  brings it to an installation made before it existed.
+- CI: the installers and the command-line tools of a pull request are
+  kept as artifacts too (to try a branch before it is merged).
 
 ### Distribution
 - Linux: a Debian/Ubuntu package, `TWIST-Console-<version>-linux-amd64.deb`,

@@ -167,6 +167,11 @@ public sealed class DecodingSettings
     public bool Pi4 { get; set; }
     public double Pi4CenterHz { get; set; } = 800;
     public double Pi4WidthHz { get; set; } = 150;
+    // the CW of beacons (libcw): off by default, its own zone (the tone of
+    // the CW: 800 Hz for an FSK beacon, its carrier's for an OOK one)
+    public bool Cw { get; set; }
+    public double CwCenterHz { get; set; } = 800;
+    public double CwWidthHz { get; set; } = 300;
     public double CenterHz { get; set; } = 1500;
     public double WidthHz { get; set; } = 200;            // ± around the centre
     public double SpreadHz { get; set; }                  // 0: clean carrier

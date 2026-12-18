@@ -112,8 +112,8 @@ printf '%s\n' "$out" | grep -E "^(PASS|FAIL|      )" | sed 's/^PASS  /PASS  libs
 [ $rc -eq 0 ] || fail=1
 # each protocol library depends on no other (Linux: its dynamic section)
 if command -v readelf >/dev/null 2>&1 && [ -f libtwist.so ]; then
-    if readelf -d libtwist.so libopera.so libpi4.so | grep NEEDED | grep -q -E "libtwcore|libtwist|libopera|libpi4"; then
-        bad "libraries: a protocol library needs another"; readelf -d libtwist.so libopera.so libpi4.so | grep NEEDED | sed 's/^/      /'
+    if readelf -d libtwist.so libopera.so libpi4.so libcw.so | grep NEEDED | grep -q -E "libtwcore|libtwist|libopera|libpi4|libcw"; then
+        bad "libraries: a protocol library needs another"; readelf -d libtwist.so libopera.so libpi4.so libcw.so | grep NEEDED | sed 's/^/      /'
     else ok "libraries: each protocol library stands alone"; fi
 fi
 
@@ -141,6 +141,24 @@ expect "twistlive: TWIST S"       "$out" "12:00:34.1 .* TWIST S : F6FBB"
 expect "twistlive: TWIST L"       "$out" "12:01:06.7 .* TWIST L : F1HDI JN18CS"
 n=$(printf '%s\n' "$out" | grep -c " : ")
 [ "$n" -eq 3 ] && ok "twistlive: each frame once" || bad "twistlive: $n spots instead of 3"
+
+# 14. CW beacons (cwd, libcw), on simulated TWIST-Keyer cycles: the
+#     message added up over the cycles, nothing reported without a CW
+./tests/gen_cw -s -16 -n 9 -S 2 "$T/tw_cw1.wav" 2>/dev/null
+out=$(./cwd -T 120000 "$T/tw_cw1.wav" 2>&1)
+expect "cwd: -16 dB, 8 cycles" "$out" "800 CW  : F5ZZO JN03XX$"
+./tests/gen_cw -s -14 -a 99 -n 9 -S 3 "$T/tw_cw2.wav" 2>/dev/null
+out=$(./cwd -T 120000 "$T/tw_cw2.wav" 2>&1)
+if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: carriers without CW, nothing"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: carriers without CW, nothing"; fi
+./tests/gen_cw -s -10 -m "{CALL} {LOC} {V}" -n 5 -S 1 -r 48000 "$T/tw_cw3.wav" 2>/dev/null
+out=$(./cwd -T 120000 "$T/tw_cw3.wav" 2>&1)
+expect "cwd: telemetry, 48 kHz (CALL LOC)" "$out" "CW  : F5ZZO JN03XX$"
+expect "cwd: telemetry, 48 kHz (cycle 2)"  "$out" "CW+ : 11.7V$"
+./tests/gen_cw -s -14 -T -f 1500 -F 1500 -n 9 -S 2 "$T/tw_cw4.wav" 2>/dev/null
+out=$(./cwd -f 1500 -T 120000 "$T/tw_cw4.wav" 2>&1)
+expect "cwd: OOK beacon, CW and TWIST on one tone" "$out" "1500 CW  : F5ZZO JN03XX$"
+out=$(./twistd -T 120000 "$T/tw_cw4.wav" 2>&1)
+expect "twistd: the TWIST frames of that beacon"   "$out" "TWIST L : F5ZZO JN03XX"
 
 [ $fail -eq 0 ] && echo "ALL TESTS PASSED" || echo "SOME TESTS FAILED"
 exit $fail

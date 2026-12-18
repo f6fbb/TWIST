@@ -10,12 +10,14 @@
       <include path="twistd.exe" />
       <include path="operad.exe" />
       <include path="pi4d.exe" />
+      <include path="cwd.exe" />
       <include path="twistenc.exe" />
       <include path="twistlive.exe" />
       <include path="libtwcore.dll" />
       <include path="libtwist.dll" />
       <include path="libopera.dll" />
       <include path="libpi4.dll" />
+      <include path="libcw.dll" />
       <for-each>
         <authenticode-sign />
       </for-each>
