@@ -21,9 +21,12 @@ A test version (not published as a Release): the CW of beacons.
   own tone (FSK beacon) or on the carrier's (OOK beacon). The copies of
   the message are added up over several cycles before decoding, then the
   callsign and the locator are given only when sure (every character,
-  and the cycles agreeing). In simulations, at 15 wpm: right down to
-  -18 dB (2500 Hz) with 8 cycles (about 8 minutes), -14 dB with 2, where
-  a classic CW decoder needs about -10 dB; no false decode accepted.
+  and the cycles agreeing). In simulations, at 15 wpm: right at -16 dB
+  (2500 Hz) with 8 cycles (about 8 minutes), often at -18 dB, at -14 dB
+  with 2 to 4, where a classic CW decoder needs about -10 dB; no false
+  decode accepted. Keyers not exactly timed (letters 4 or 5 units apart,
+  dashes a little short) and messages starting with "VVV" or "DE" are
+  read too (F1ZSA off the air).
   Telemetry, which changes from one cycle to the next, is decoded from
   its own cycle and goes to the journal.
 - `libcw` (`core/libcw.h`, `cwl_`): the decoder, with its own settings

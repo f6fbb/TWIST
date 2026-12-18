@@ -40,9 +40,9 @@
 
 #define V(...) do { if (lg) fprintf(lg, __VA_ARGS__); } while (0)
 
-#define M_MIN   6.0   /* a character is sure: margin >= this (5: 1 false in ~500) */
+#define M_MIN   8.0   /* a character is sure: margin >= this (6: a Z read ME, 1 in ~200 files) */
 #define Z_MIN   8.0   /* the cycles agree: Z >= this                         */
-#define M_MIN_T 6.0   /* the same for the words of one cycle (telemetry)     */
+#define M_MIN_T 8.0   /* the same for the words of one cycle (telemetry)     */
 #define MAXSEG  64
 #define TXT     1024
 
@@ -67,27 +67,49 @@ static int pattern(int s, unsigned char *b)
     b[n++] = 0; b[n++] = 0;
     return n;
 }
-static int text_pattern(const char *t, unsigned char *b, int max)
+/* the spacing of the keyer, in units: between letters lg (3 standard,
+ * some keyers 4 or 5), between words wg (7 standard, 11 seen) */
+typedef struct { int lg, wg; } spacing_t;
+static const spacing_t STD_SPACING = {3, 7};
+
+static int text_pattern(const char *t, unsigned char *b, int max, spacing_t sp)
 {
     int n = 0;
     for (; *t; t++) {
-        if (n + 24 > max) break;
-        if (*t == ' ') { for (int i = 0; i < 4; i++) b[n++] = 0; continue; }
+        if (n + 40 > max) break;
+        if (*t == ' ') { for (int i = 0; i < sp.wg - sp.lg; i++) b[n++] = 0; continue; }
         const char *q = strchr(ALPHA, toupper((unsigned char)*t));
         if (!q) continue;
         n += pattern((int)(q - ALPHA), b + n);
+        for (int i = 3; i < sp.lg; i++) b[n++] = 0;
     }
     return n;
 }
-/* the tokens of the decoders: the letters, a word space (4 units after a
- * letter's 3), one more unit of silence */
-typedef struct { unsigned char p[NSYM + 2][24]; int n[NSYM + 2]; } tokens_t;
+/* the tokens of the decoders: each letter with 3, 4 or 5 units of gap
+ * after it (NV variants: keyers that space their letters more), a word
+ * space (3 units after a letter's gap: words at 6 units or more), one
+ * more unit of silence (after a space) */
+#define NV   3
+#define T_SP (NSYM * NV)
+#define T_SL (T_SP + 1)
+#define NTOK (T_SL + 1)
+typedef struct { unsigned char p[NTOK][26]; int n[NTOK]; } tokens_t;
 static void tokens(tokens_t *k)
 {
-    for (int s = 0; s < NSYM; s++) k->n[s] = pattern(s, k->p[s]);
-    k->n[NSYM] = 4; memset(k->p[NSYM], 0, 4);
-    k->n[NSYM + 1] = 1; k->p[NSYM + 1][0] = 0;
+    for (int s = 0; s < NSYM; s++)
+        for (int v = 0; v < NV; v++) {
+            int t = s * NV + v;
+            k->n[t] = pattern(s, k->p[t]);
+            for (int i = 0; i < v; i++) k->p[t][k->n[t]++] = 0;
+        }
+    k->n[T_SP] = 3; memset(k->p[T_SP], 0, 3);
+    k->n[T_SL] = 1; k->p[T_SL][0] = 0;
 }
+/* the symbol of a token for the automaton (NSYM: the space), its character */
+static int tok_sym(int t) { return t < T_SP ? t / NV : NSYM; }
+
+/* the spacing seen in a decode: letter gaps (3 + variant) and word gaps */
+typedef struct { int lg[NV]; int w[64], wn; } gapstat_t;     /* w: the word gaps seen */
 
 static int cmpd(const void *a, const void *b)
 {
@@ -310,7 +332,7 @@ static double seg_loglik(const bb_t *b, const seg_t *s, double u, double ph, dou
  * has a line at 1/(2u), carried by the signal's own energy. Its power,
  * summed over the segments (zero-padded FFT: a continuous spectrum), for
  * u from 40 to 160 ms (7.5 to 30 wpm). Then the phase of the grid of
- * units tracked along each segment (6 s windows): with u a little wrong
+ * units tracked along each segment (4 s windows every 0.5 s): with u a little wrong
  * it drifts; its slope corrects u. Returns 0 if none. */
 static double find_unit(const bb_t *b, const seg_t *sg, int ns, double N0, FILE *lg)
 {
@@ -354,11 +376,11 @@ static double find_unit(const bb_t *b, const seg_t *sg, int ns, double N0, FILE 
     /* phase tracking: the offset of the grid by the likelihood (no bias:
      * the number of units is the same), unwrapped, one slope for all the
      * segments (least squares, an intercept each): unit = uc (1 + slope) */
-    double Wn = 6.0, St = 3.0, sxx = 0, sxy = 0;
+    double Wn = 4.0, St = 0.5, sxx = 0, sxy = 0;    /* (steps short enough to follow a unit 8 % off) */
     int nw = 0;
     for (int s = 0; s < ns; s++) {
-        double tc[64], of[64], prev = 0; int k = 0;
-        for (double a = sg[s].t0; a + Wn <= sg[s].t1 && k < 64; a += St) {
+        double tc[256], of[256], prev = 0; int k = 0;
+        for (double a = sg[s].t0; a + Wn <= sg[s].t1 && k < 256; a += St) {
             seg_t w = sg[s]; w.t0 = a; w.t1 = a + Wn;
             double best = 0, bv = -1e300;
             for (double ph = 0; ph < uc; ph += 0.002) {
@@ -384,6 +406,7 @@ static double find_unit(const bb_t *b, const seg_t *sg, int ns, double N0, FILE 
     /* the TWIST-Keyer's and FbBalise's units are whole milliseconds */
     if (fabs(u * 1000 - lrint(u * 1000)) < 0.25) u = lrint(u * 1000) / 1000.0;
     V("phase tracking: %d windows, slope %.2e: unit %.3f ms (%.1f wpm)\n", nw, slope, u * 1000, 1.2 / u);
+
     return u;
 }
 
@@ -402,6 +425,10 @@ enum { MODE_ANY,       /* [words] CALL LOC [words]                       */
        MODE_CL_FIRST   /* CALL LOC [words]: after a carrier, the message
                           starts there                                   */
 };
+/* or'ed to a mode: letters followed by 3 to 5 units (keyers that space
+ * their letters more); without it 3 exactly (the confusions between a
+ * letter and two - Z and ME - stay as rare as they are) */
+#define MODE_VAR 16
 static int g_start(int mode) { return mode == MODE_FREE ? G_T0 : G_B; }
 static int is_let(int s) { return s >= 0 && s < 26; }
 static int is_dig(int s) { return s >= 26 && s < 36; }
@@ -465,9 +492,11 @@ static int g_final(int mode, int st)
  * (another symbol, or the same shifted) where this character is - its
  * confidence, in the units of the score (sum of +-l/2). Returns the
  * score, -1e300 if no text fits (or out of memory). */
-static double decode_syntax(int mode, const double *l, int n, char *text, int tmax,
-                            unsigned char *bits, double *margin)
+static double decode_syntax_g(int mode, const double *l, int n, char *text, int tmax,
+                              unsigned char *bits, double *margin, gapstat_t *gs)
 {
+    int nvar = (mode & MODE_VAR) ? NV : 1;
+    mode &= ~MODE_VAR;
     tokens_t K; tokens(&K);
     text[0] = 0;
     if (n <= 0) return -1e300;
@@ -485,37 +514,45 @@ static double decode_syntax(int mode, const double *l, int n, char *text, int tm
     int g0 = g_start(mode);
     for (int i = 0; i <= n; i++) best[(long)i * NST + g0] = lead[i];
 #define TOKSC(i, s, v) do { v = 0; for (int q_ = 0; q_ < K.n[s]; q_++) v += K.p[s][q_] ? l[(i) + q_] / 2 : -l[(i) + q_] / 2; } while (0)
-    for (int i = 0; i < n; i++)
+    double tokv[NTOK];                       /* the tokens' scores at unit i */
+    for (int i = 0; i < n; i++) {
+        int any = 0;
+        for (int st = 0; st < NST && !any; st++) any = best[(long)i * NST + st] > -1e299;
+        if (!any) continue;
+        for (int s = 0; s < NTOK; s++) { if (i + K.n[s] <= n) TOKSC(i, s, tokv[s]); else tokv[s] = 0; }
         for (int st = 0; st < NST; st++) {
             double b0 = best[(long)i * NST + st];
             if (b0 < -1e299) continue;
-            for (int s = 0; s <= NSYM + 1; s++) {
+            for (int s = 0; s < NTOK; s++) {
+                if (s < T_SP && s % NV >= nvar) continue;
                 int e = i + K.n[s];
                 if (e > n) continue;
                 int nx[3] = {0}, k;
-                if (s == NSYM + 1) { if (!g_boundary(st)) continue; nx[0] = st; k = 1; }
-                else k = g_next(mode, st, s, nx);
+                if (s == T_SL) { if (!g_boundary(st)) continue; nx[0] = st; k = 1; }
+                else k = g_next(mode, st, tok_sym(s), nx);
                 if (!k) continue;
-                double t; TOKSC(i, s, t);
-                double sc = b0 + t;
+                double sc = b0 + tokv[s];
                 for (int q = 0; q < k; q++) {
                     long id = (long)e * NST + nx[q];
                     if (sc > best[id]) { best[id] = sc; from[id] = i * NST + st; sym[id] = (short)s; }
                 }
             }
         }
-    /* backward: the best from unit i in state st to the end */
-    for (int i = n; i >= 0; i--)
+    }
+    /* backward: the best from unit i in state st to the end (for the margins) */
+    for (int i = n; i >= 0 && margin; i--) {
+        if (i < n) for (int s = 0; s < NTOK; s++) { if (i + K.n[s] <= n) TOKSC(i, s, tokv[s]); else tokv[s] = 0; }
         for (int st = 0; st < NST; st++) {
             double v = g_final(mode, st) ? trail[i] : -1e300;
-            for (int s = 0; s <= NSYM + 1 && i < n; s++) {
+            for (int s = 0; s < NTOK && i < n; s++) {
+                if (s < T_SP && s % NV >= nvar) continue;
                 int e = i + K.n[s];
                 if (e > n) continue;
                 int nx[3] = {0}, k;
-                if (s == NSYM + 1) { if (!g_boundary(st)) continue; nx[0] = st; k = 1; }
-                else k = g_next(mode, st, s, nx);
+                if (s == T_SL) { if (!g_boundary(st)) continue; nx[0] = st; k = 1; }
+                else k = g_next(mode, st, tok_sym(s), nx);
                 if (!k) continue;
-                double t; TOKSC(i, s, t);
+                double t = tokv[s];
                 for (int q = 0; q < k; q++) {
                     double w = bwd[(long)e * NST + nx[q]];
                     if (w > -1e299 && t + w > v) v = t + w;
@@ -523,6 +560,7 @@ static double decode_syntax(int mode, const double *l, int n, char *text, int tm
             }
             bwd[(long)i * NST + st] = v;
         }
+    }
     long endid = -1; double bs = -1e300;
     for (int i = n; i >= 0; i--)
         for (int st = 0; st < NST; st++)
@@ -530,12 +568,25 @@ static double decode_syntax(int mode, const double *l, int n, char *text, int tm
                 bs = best[(long)i * NST + st] + trail[i]; endid = (long)i * NST + st;
             }
     if (bits) memset(bits, 0, (size_t)n);
-    char tmp[TXT]; int ti[TXT], te[TXT], k = 0;
+    char tmp[TXT]; int ti[TXT], te[TXT], tv[TXT], tsl[TXT], k = 0, pend = 0;
+    memset(tsl, 0, sizeof tsl);
     for (long id = endid; id >= 0 && from[id] >= 0 && k < TXT - 1; id = from[id]) {
         int s = sym[id], i0 = from[id] / NST;
         if (bits) for (int q = 0; q < K.n[s]; q++) bits[i0 + q] = K.p[s][q];
-        if (s < NSYM + 1) { tmp[k] = s == NSYM ? ' ' : ALPHA[s]; ti[k] = i0; te[k] = (int)(id / NST); k++; }
+        if (s < T_SL) {
+            tmp[k] = s == T_SP ? ' ' : ALPHA[s / NV]; ti[k] = i0; te[k] = (int)(id / NST);
+            tv[k] = s < T_SP ? s % NV : -1;
+            if (s == T_SP) { tsl[k] = pend; pend = 0; }
+            k++;
+        }
+        else pend++;                                               /* silence: after the space met next */
     }
+    if (gs)                                   /* (reversed: tmp[q] comes before tmp[q - 1]) */
+        for (int q = k - 1; q >= 1; q--) {
+            if (tmp[q] == ' ') continue;
+            if (tmp[q - 1] != ' ') gs->lg[tv[q]]++;
+            else if (gs->wn < 64) gs->w[gs->wn++] = 3 + tv[q] + 3 + tsl[q - 1];
+        }
     int j = 0;
     while (k > 0 && j < tmax - 1) {
         k--; text[j] = tmp[k];
@@ -557,13 +608,14 @@ static double decode_syntax(int mode, const double *l, int n, char *text, int tm
                     for (int st = 0; st < NST; st++) {
                         double b0 = best[(long)i * NST + st];
                         if (b0 < -1e299) continue;
-                        for (int s = 0; s <= NSYM + 1; s++) {
+                        for (int s = 0; s < NTOK; s++) {
+                            if (s < T_SP && s % NV >= nvar) continue;
                             int e = i + K.n[s];
                             if (e > n || e <= mid) continue;
-                            if (i == ti[k] && e == te[k] && s < NSYM && ALPHA[s] == tmp[k]) continue;  /* this one */
+                            if (i == ti[k] && s < T_SP && ALPHA[s / NV] == tmp[k]) continue;  /* this one (any gap after it) */
                             int nx[3] = {0}, kk;
-                            if (s == NSYM + 1) { if (!g_boundary(st)) continue; nx[0] = st; kk = 1; }
-                            else kk = g_next(mode, st, s, nx);
+                            if (s == T_SL) { if (!g_boundary(st)) continue; nx[0] = st; kk = 1; }
+                            else kk = g_next(mode, st, tok_sym(s), nx);
                             if (!kk) continue;
                             double t; TOKSC(i, s, t);
                             for (int q = 0; q < kk; q++) {
@@ -582,6 +634,12 @@ static double decode_syntax(int mode, const double *l, int n, char *text, int tm
     while (j > 0 && text[j - 1] == ' ') text[--j] = 0;
     free(best); free(bwd); free(from); free(sym); free(lead); free(trail);
     return endid < 0 ? -1e300 : bs;
+}
+
+static double decode_syntax(int mode, const double *l, int n, char *text, int tmax,
+                            unsigned char *bits, double *margin)
+{
+    return decode_syntax_g(mode, l, n, text, tmax, bits, margin, NULL);
 }
 
 /* ---------------- 5. copies: period, folding ---------------- */
@@ -623,6 +681,25 @@ static int is_call_loc(const char *t)
     }
     return set[G_L4] || set[G_L6];
 }
+/* is w a callsign (the CALL of the syntax) */
+static int is_callsign(const char *w)
+{
+    int set[NST] = {0}, nxt[NST];
+    set[G_B] = 1;
+    for (; *w; w++) {
+        const char *q = strchr(ALPHA, *w);
+        if (!q || *w == ' ') return 0;
+        memset(nxt, 0, sizeof nxt);
+        for (int st = 0; st < NST; st++) if (set[st]) {
+            int nx[3], k = g_next(MODE_CL, st, (int)(q - ALPHA), nx);
+            for (int i = 0; i < k; i++) nxt[nx[i]] = 1;
+        }
+        memcpy(set, nxt, sizeof set);
+    }
+    for (int st = G_S1; st <= G_X3; st++) if (set[st] && st != G_X0) return 1;
+    return 0;
+}
+
 /* "CALL LOC" in text (the first such pair of words), into cl; 0 if none */
 static int extract_cl(const char *text, char *cl, int max)
 {
@@ -729,9 +806,10 @@ static double agreement(int mode, const double *G, const double *F, const int *u
  * contradicted (0: another text from them, or a better candidate), or no
  * copies to tell (-1) - a wrong period can give a wrong text consistent
  * from cycle to cycle, its copies do not */
-static int wordwise(seg_t *sg, int ns, const char *cand, double bu, cw_result_t *r, char *res, int *cand_ok, FILE *lg)
+static int wordwise(seg_t *sg, int ns, const char *cand, const gapstat_t *g0, int vm, double bu, cw_result_t *r, char *res, int *cand_ok, double *wmm, FILE *lg)
 {
     res[0] = 0;
+    *wmm = -1;                                 /* (no copies: no opinion) */
     *cand_ok = -1;
     /* 1. the cycles aligned on the carrier's end (a few units of play) */
     int nmax = 0; for (int s = 0; s < ns; s++) if (sg[s].n > nmax) nmax = sg[s].n;
@@ -750,26 +828,52 @@ static int wordwise(seg_t *sg, int ns, const char *cand, double bu, cw_result_t 
             if (v > bv) { bv = v; bl = lag; }
         }
         for (int i = 0; i < sg[s].n; i++) { int j = i + bl; if (j >= 0 && j < nmax) S[j] += sg[s].l[i]; }
-        if (lg) { char t[TXT]; decode_syntax(MODE_ANY, sg[s].l, sg[s].n, t, sizeof t, NULL, NULL); V("segment %.1f (lag %d, %d units): %s\n", sg[s].t0, bl, sg[s].n, t); }
+        if (lg) { char t[TXT]; decode_syntax(MODE_ANY | vm, sg[s].l, sg[s].n, t, sizeof t, NULL, NULL); V("segment %.1f (lag %d, %d units): %s\n", sg[s].t0, bl, sg[s].n, t); }
         first = 0;
     }
-    /* 2. the candidates for the fixed words: the period's, the carriers' */
+    /* 2. the candidates for the fixed words: the period's, the carriers'
+     * (words may come before CALL LOC: "VVV", "DE"); the keyer's spacing
+     * from these decodes, for the templates */
     char c[2][TXT]; int nc = 0;
+    gapstat_t gst; if (g0) gst = *g0; else memset(&gst, 0, sizeof gst);
     if (cand && extract_cl(cand, c[nc], TXT)) nc++;
     {
         char t[TXT];
-        if (decode_syntax(MODE_CL_FIRST, S, nmax, t, sizeof t, NULL, NULL) > -1e299 && extract_cl(t, c[nc], TXT)) {
+        if (decode_syntax_g(MODE_ANY | vm, S, nmax, t, sizeof t, NULL, NULL, &gst) > -1e299 && extract_cl(t, c[nc], TXT)) {
             V("aligned on the carriers: %s\n", t);
             if (!nc || strcmp(c[0], c[nc])) nc++;
         }
     }
     free(S);
     if (!nc) return 0;
+    spacing_t spc = STD_SPACING;
+    {
+        int best = 0;
+        if (vm) for (int v = 1; v < NV; v++) if (gst.lg[v] > gst.lg[best]) best = v;
+        spc.lg = 3 + best;
+        /* the word gap: the most frequent of those seen (the gaps after a
+         * message, before the next copy or a carrier, are longer and
+         * vary), the shorter one on a tie; 7 for a keyer exactly timed */
+        if (!vm) spc.wg = 7;
+        else if (gst.wn) {
+            int bw = 0, bc = 0;
+            for (int i = 0; i < gst.wn; i++) {
+                int c = 0;
+                for (int j = 0; j < gst.wn; j++) c += gst.w[j] == gst.w[i];
+                if (c > bc || (c == bc && gst.w[i] < bw)) { bc = c; bw = gst.w[i]; }
+            }
+            spc.wg = bw;
+        } else spc.wg = spc.lg + 4;
+        if (spc.wg < spc.lg + 3) spc.wg = spc.lg + 3;
+        if (spc.wg > 3 * spc.lg + 4) spc.wg = 3 * spc.lg + 4;
+        V("spacing: letters %d units, words %d (letters seen %d/%d/%d, words %d)\n", spc.lg, spc.wg,
+          gst.lg[0], gst.lg[1], gst.lg[2], gst.wn);
+    }
     /* 3. the best: the most of its copies found */
     unsigned char b[TXT];
     int bi = 0; double bsum = -1e300;
     for (int k = 0; k < nc; k++) {
-        int m = text_pattern(c[k], b, sizeof b); double tot = 0;
+        int m = text_pattern(c[k], b, sizeof b, spc); double tot = 0;
         for (int s = 0; s < ns; s++) { int pos[16]; double su; find_copies(sg[s].l, sg[s].n, b, m, 4, pos, 16, &su); tot += su; }
         V("fixed words \"%s\": %.1f\n", c[k], tot);
         if (tot > bsum) { bsum = tot; bi = k; }
@@ -781,14 +885,14 @@ static int wordwise(seg_t *sg, int ns, const char *cand, double bu, cw_result_t 
     if (cand && !from_cand && nc > 1) *cand_ok = 0;            /* a better candidate than the period's */
     res[0] = 0;
     char cl[TXT]; snprintf(cl, sizeof cl, "%s", c[bi]);
-    int m = 0, pre = 3, post = 30, M = 0, ncyc = 0;
+    int m = 0, pre = 40, post = 30, M = 0, ncyc = 0;     /* pre: room for the start of a longer callsign, words before */
     double *G = NULL, *Fc = NULL;
     static const int MAXC = 16;
     int (*pos)[16] = malloc(sizeof(int[16]) * ns), *npos = calloc(ns, sizeof *npos);
     if (!pos || !npos) { free(pos); free(npos); return 0; }
     /* (one more turn than the passes: the copies of the last text found) */
     for (int it = 0, changed = 1; it < 5 && changed; it++) {
-        m = text_pattern(cl, b, sizeof b); M = pre + m + post;
+        m = text_pattern(cl, b, sizeof b, spc); M = pre + m + post;
         free(G); free(Fc);
         G = calloc(M, sizeof *G); Fc = calloc((size_t)ns * M, sizeof *Fc);
         if (!G || !Fc) { free(G); free(Fc); free(pos); free(npos); return 0; }
@@ -806,7 +910,7 @@ static int wordwise(seg_t *sg, int ns, const char *cand, double bu, cw_result_t 
         }
         if (it == 4) break;                                     /* (the copies of the last text) */
         char t2[TXT], cl2[TXT];
-        if (decode_syntax(MODE_CL_FIRST, G, M, t2, sizeof t2, NULL, NULL) < -1e299 || !extract_cl(t2, cl2, TXT)) break;
+        if (decode_syntax(MODE_ANY | vm, G, M, t2, sizeof t2, NULL, NULL) < -1e299 || !extract_cl(t2, cl2, TXT)) break;
         V("pass %d: \"%s\" (%d cycles) -> \"%s\"\n", it, cl, ncyc, cl2);
         if (it == 0 && from_cand && ncyc > 0) *cand_ok = !strcmp(cl2, cl);
         changed = strcmp(cl2, cl) != 0;
@@ -816,14 +920,23 @@ static int wordwise(seg_t *sg, int ns, const char *cand, double bu, cw_result_t 
     /* the text of the sum: CALL LOC then whatever follows in the window
      * (only CALL LOC kept, with their margins) */
     char t[TXT], o[TXT]; double mg[TXT];
-    decode_syntax(MODE_CL_FIRST, G, M, t, sizeof t, NULL, mg);
-    { int sp = 0, j = 0;
-      for (; t[j]; j++) if (t[j] == ' ' && ++sp == 2) break;
-      t[j] = 0; }
-    double mm = show(t, mg, M_MIN, o, sizeof o);
+    /* (CALL LOC where it is in the text, the margins of its characters) */
+    {
+        char full[TXT], cl3[TXT]; double fm[TXT];
+        t[0] = 0;
+        if (decode_syntax(MODE_ANY | vm, G, M, full, sizeof full, NULL, fm) > -1e299 && extract_cl(full, cl3, TXT)) {
+            char *q = strstr(full, cl3);
+            int a0 = (int)(q - full), L3 = (int)strlen(cl3);
+            memcpy(t, cl3, L3 + 1);
+            memmove(mg, fm + a0, L3 * sizeof *mg);
+        }
+    }
+    double mm = t[0] ? show(t, mg, M_MIN, o, sizeof o) : 0;
+    if (!t[0]) o[0] = 0;
     int nz = 0;
-    double Z = ncyc >= 2 ? agreement(MODE_CL_FIRST, G, Fc, npos, ns, M, 0, &nz) : 0;
+    double Z = ncyc >= 2 ? agreement(MODE_ANY | vm, G, Fc, npos, ns, M, 0, &nz) : 0;
     int wok = t[0] && mm >= M_MIN && nz && Z >= Z_MIN;
+    if (ncyc >= 2) *wmm = mm;
     /* the message starts after the carrier: in the cycles after one,
      * nothing sure before the first copy. Copies found in the middle of
      * the message (a word taken for the callsign, varying words summed
@@ -837,24 +950,30 @@ static int wordwise(seg_t *sg, int ns, const char *cand, double bu, cw_result_t 
             int n0 = pos[s][0] - 2;
             if (n0 < 8) continue;
             if (n0 > TXT - 1) n0 = TXT - 1;
-            if (decode_syntax(MODE_FREE, sg[s].l, n0, pt, sizeof pt, NULL, pm) > -1e299 && pt[0]) {
+            /* (words before CALL are allowed - "VVV", "DE" - but not a
+             * callsign: the copies would then be on the locator) */
+            if (decode_syntax(MODE_FREE | vm, sg[s].l, n0, pt, sizeof pt, NULL, pm) > -1e299 && pt[0]) {
+                char *lw = strrchr(pt, ' ');
+                int a0 = lw ? (int)(lw - pt) + 1 : 0;
                 double mn = 1e9;
-                for (int i = 0; pt[i]; i++) if (pt[i] != ' ' && pm[i] < mn) mn = pm[i];
-                if (mn >= M_MIN) before++;
+                for (int i = a0; pt[i]; i++) if (pm[i] < mn) mn = pm[i];
+                if (mn >= M_MIN && is_callsign(pt + a0)) before++;
             }
         }
         /* and, over all the copies added up (sure where one cycle is
-         * not): the 6 units before each copy silent - a copy follows at
+         * not): the units before each copy silent - a copy follows at
          * least a word space (7 units), a part of a word does not */
-        double B[6] = {0};
+        /* (units -7 to -3: a copy found a unit or two off, by a keyer whose
+         * timing is not exact, still has silence there) */
+        double B[5] = {0};
         int nb = 0;
         for (int s = 0; s < ns; s++)
             for (int k = 0; k < npos[s]; k++) {
-                if (pos[s][k] < 6) continue;
-                for (int i = 0; i < 6; i++) B[i] += sg[s].l[pos[s][k] - 6 + i];
+                if (pos[s][k] < 7) continue;
+                for (int i = 0; i < 5; i++) B[i] += sg[s].l[pos[s][k] - 7 + i];
                 nb++;
             }
-        if (nb && decode_syntax(MODE_FREE, B, 6, pt, sizeof pt, NULL, pm) > -1e299 && pt[0]) {
+        if (nb && decode_syntax(MODE_FREE | vm, B, 5, pt, sizeof pt, NULL, pm) > -1e299 && pt[0]) {
             double mn = 1e9;
             for (int i = 0; pt[i]; i++) if (pt[i] != ' ' && pm[i] < mn) mn = pm[i];
             if (mn >= M_MIN) { V("word by word: \"%s\" just before the copies of %s\n", pt, cl); before = anch = anch ? anch : 1; }
@@ -900,7 +1019,7 @@ static int wordwise(seg_t *sg, int ns, const char *cand, double bu, cw_result_t 
         double *R = calloc(len, sizeof *R);
         if (!R) break;
         for (int k = 0; k < use; k++) for (int i = 0; i < len; i++) R[i] += sg[s].l[pos[s][k] + m + i];
-        if (decode_syntax(MODE_FREE, R, len, t, sizeof t, NULL, mg) > -1e299 && t[0]) {
+        if (decode_syntax(MODE_FREE | vm, R, len, t, sizeof t, NULL, mg) > -1e299 && t[0]) {
             cw_text_t *x = &r->text[r->ntext++];
             double m2 = show(t, mg, M_MIN_T, x->text, sizeof x->text);
             x->t0 = sg[s].t0; x->ok = m2 >= M_MIN_T;
@@ -910,6 +1029,32 @@ static int wordwise(seg_t *sg, int ns, const char *cand, double bu, cw_result_t 
     }
     free(G); free(Fc); free(pos); free(npos);
     return wok;
+}
+
+/* how well a unit u explains the cycles: the best free text of each
+ * cycle (its own phase), its score over silence, per second. Keyers whose
+ * dashes and gaps are not exact multiples of the dot (2.7 and 3.8 units
+ * seen) mislead the rhythm of the dots; the decodes do not */
+static double unit_score(const bb_t *b, const seg_t *sg, int ns, double u, double N0)
+{
+    double tot = 0, dur = 0; char t[TXT];
+    for (int s = 0; s < ns; s++) {
+        double best = 0, bv = -1e300;
+        for (double ph = 0; ph < u; ph += 0.008) {
+            double v = seg_loglik(b, &sg[s], u, ph, N0);
+            if (v > bv) { bv = v; best = ph; }
+        }
+        int m = (int)((sg[s].t1 - sg[s].t0 - best) / u);
+        if (m < 8) continue;
+        double *l = malloc(m * sizeof *l);
+        if (!l) return -1e300;
+        double z = 0;
+        for (int i = 0; i < m; i++) { l[i] = unit_llr(b, sg[s].t0 + best + i * u, u, sg[s].A, N0); z -= l[i] / 2; }
+        double sc = decode_syntax(MODE_FREE | MODE_VAR, l, m, t, sizeof t, NULL, NULL);
+        if (sc > -1e299) { tot += sc - z; dur += m * u; }
+        free(l);
+    }
+    return dur > 0 ? tot / dur : -1e300;
 }
 
 int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_t *r, FILE *lg)
@@ -945,6 +1090,34 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
     ns = make_segments(tu, nt, dur, sg);
     double bu = ns ? find_unit(&b, sg, ns, N0, lg) : 0;
     if (bu <= 0) { V("no unit\n"); goto out; }
+    {
+        /* the unit checked by decoding: within +-8 %, a clearly better one
+         * (5 %) replaces it */
+        seg_t sl[4]; int nl = 0;                       /* (the 4 longest cycles) */
+        for (int k = 0; k < 4 && k < ns; k++) {
+            int bi = -1;
+            for (int s = 0; s < ns; s++) {
+                int used = 0;
+                for (int j = 0; j < nl; j++) if (sl[j].t0 == sg[s].t0) used = 1;
+                if (!used && (bi < 0 || sg[s].t1 - sg[s].t0 > sg[bi].t1 - sg[bi].t0)) bi = s;
+            }
+            if (bi >= 0) sl[nl++] = sg[bi];
+        }
+        double s0 = unit_score(&b, sl, nl, bu, N0), bs = s0, ub = bu;
+        for (double uu = floor(bu * 0.92 * 1000) / 1000; uu <= bu * 1.08; uu += 0.002) {
+            double v = unit_score(&b, sl, nl, uu, N0);
+            if (v > bs) { bs = v; ub = uu; }
+        }
+        for (double uu = ub - 0.001; uu <= ub + 0.0011; uu += 0.002) {
+            double v = unit_score(&b, sl, nl, uu, N0);
+            if (v > bs) { bs = v; ub = uu; }
+        }
+        if (ub != bu && bs > s0 + 0.05 * fabs(s0)) {
+            V("unit by decoding: %.0f ms (%.1f against %.1f for %.0f ms)\n", ub * 1000, bs, s0, bu * 1000);
+            bu = ub;
+        }
+        if (getenv("CWD_UNIT")) bu = atof(getenv("CWD_UNIT")) / 1000;     /* (diagnostics: a unit forced, ms) */
+    }
     {
         double As[MAXSEG];
         for (int i = 0; i < nt; i++) As[i] = tu[i].A;
@@ -996,6 +1169,18 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
         }
     }
 
+    /* the keyer's style: exact (3 units between letters), or letters spaced
+     * more - from the cycles' own decodes, letters spaced 3 to 5 allowed */
+    int vm = 0;
+    {
+        gapstat_t g; memset(&g, 0, sizeof g);
+        char t[TXT];
+        for (int s = 0; s < ns; s++) decode_syntax_g(MODE_FREE | MODE_VAR, sg[s].l, sg[s].n, t, sizeof t, NULL, NULL, &g);
+        int wide = g.lg[1] + g.lg[2];
+        if (wide >= 4 && wide > g.lg[0]) vm = MODE_VAR;
+        V("letters followed by 3/4/5 units: %d/%d/%d: %s\n", g.lg[0], g.lg[1], g.lg[2], vm ? "a keyer that spaces its letters more" : "exact timing");
+    }
+
     /* 5. the period of the message, from the autocorrelations of all the
      * segments added up (the same period adds up from cycle to cycle) */
     int L = 0;
@@ -1011,6 +1196,7 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
     }
     V("message period %d units (%.1f s)\n", L, L * bu);
     char gt[TXT] = "", gcl[TXT] = "";
+    gapstat_t gst0; memset(&gst0, 0, sizeof gst0);
     int gok = 0; double gs = -1e300;
     if (L > 0) {
         acc = calloc(L, sizeof *acc); tmp = malloc(L * sizeof *tmp);
@@ -1035,10 +1221,10 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
         }
         free(f1);
         double mg[TXT];
-        gs = decode_syntax(MODE_ANY, acc, L, gt, sizeof gt, NULL, mg);
+        gs = decode_syntax_g(MODE_ANY | vm, acc, L, gt, sizeof gt, NULL, mg, &gst0);
         if (gs > -1e299) {
             int nz = 0;
-            double Z = ns >= 2 ? agreement(MODE_ANY, acc, F, NULL, ns, L, 3, &nz) : 0;
+            double Z = ns >= 2 ? agreement(MODE_ANY | vm, acc, F, NULL, ns, L, 3, &nz) : 0;
             char shown[TXT];
             double mm = show(gt, mg, M_MIN, shown, sizeof shown);
             gok = mm >= M_MIN && nz && Z >= Z_MIN;
@@ -1052,9 +1238,55 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
      * fixed message: all its copies count), else the word by word's */
     char wr[TXT];
     int cand_ok = -1;
-    int wok = wordwise(sg, ns, gs > -1e299 ? gt : NULL, bu, r, wr, &cand_ok, lg);
+    double wmm;
+    int wok = wordwise(sg, ns, gs > -1e299 ? gt : NULL, &gst0, vm, bu, r, wr, &cand_ok, &wmm, lg);
     if (gok && cand_ok == 0) { V("period: not confirmed by its copies\n"); gok = 0; }
-    if (gok) { snprintf(r->fixed, sizeof r->fixed, "%.47s", gcl); r->fixed_ok = 1; }
+    /* the same text from its copies, but doubtful there: the period's
+     * certainty is not shared - refused (a Z read as ME, sure at the
+     * period, doubtful from the copies) */
+    if (gok && cand_ok == 1 && wmm >= 0 && wmm < M_MIN / 2) { V("period: doubtful from its copies (margin %.1f)\n", wmm); gok = 0; }
+    /* each cycle alone: the same CALL LOC, every character sure, in two
+     * cycles or more is enough - two independent decodes do not agree by
+     * chance. Good signals from keyers whose timing is not exact (their
+     * copies do not add up well): each cycle reads, the sums do not */
+    char pc[TXT] = ""; double pct0 = 0, pct1 = 0;
+    {
+        char seen[MAXSEG + 1][64]; double st[MAXSEG + 1], se[MAXSEG + 1]; int nseen = 0;
+        for (int s = 0; s < ns; s++) {
+            char t[TXT], cl[TXT]; double mg[TXT];
+            if (decode_syntax(MODE_ANY | vm, sg[s].l, sg[s].n, t, sizeof t, NULL, mg) < -1e299) continue;
+            /* every CALL LOC of its text (two copies: twice), sure */
+            for (char *p = t; *p; ) {
+                if (!extract_cl(p, cl, sizeof cl)) break;
+                char *q = strstr(p, cl);
+                if (!q) break;
+                int a0 = (int)(q - t), sure = 1;
+                for (int i = 0; cl[i]; i++) if (cl[i] != ' ' && mg[a0 + i] < M_MIN) sure = 0;
+                if (sure && nseen <= MAXSEG) {
+                    int dup = 0;
+                    for (int k = 0; k < nseen; k++) if (!strcmp(seen[k], cl) && st[k] == s) dup = 1;
+                    if (!dup) { snprintf(seen[nseen], 64, "%.63s", cl); st[nseen] = s; se[nseen] = sg[s].t0; nseen++; }
+                }
+                p = q + strlen(cl);
+            }
+        }
+        for (int k = 0; k < nseen && !pc[0]; k++) {
+            int n2 = 0; double last = se[k];
+            for (int j = 0; j < nseen; j++) if (!strcmp(seen[j], seen[k])) { n2++; if (se[j] > last) last = se[j]; }
+            if (n2 >= 2) { snprintf(pc, sizeof pc, "%.63s", seen[k]); pct0 = last; }
+        }
+        if (pc[0]) {
+            for (int s = 0; s < ns; s++) if (sg[s].t0 == pct0) pct1 = sg[s].t1;
+            V("cycle by cycle: %s, sure in 2 cycles or more\n", pc);
+        }
+    }
+    if (pc[0]) {
+        snprintf(r->fixed, sizeof r->fixed, "%.47s", pc); r->fixed_ok = 1;
+        if (!(wok && !strcmp(wr, pc))) { r->t0 = pct0; r->t1 = pct1; }
+        if (gok && strcmp(gcl, pc)) V("period: %s, against the cycles - left\n", gcl);
+        if (wok && strcmp(wr, pc)) V("word by word: %s, against the cycles - left\n", wr);
+    }
+    else if (gok) { snprintf(r->fixed, sizeof r->fixed, "%.47s", gcl); r->fixed_ok = 1; }
     else if (wr[0]) { snprintf(r->fixed, sizeof r->fixed, "%.47s", wr); r->fixed_ok = wok; }
     if (r->fixed[0] && r->t1 <= 0) { r->t0 = sg[ns - 1].t0; r->t1 = sg[ns - 1].t1; }
     V("result: %s %s\n", r->fixed[0] ? r->fixed : "-", r->fixed_ok ? "OK" : "?");

@@ -334,9 +334,13 @@ The decoder ([`core/cwdec.c`](../core/cwdec.c)):
    10 ms; their end is the origin of times of the CW after, their level
    the reference of that cycle (fading weighs each cycle by itself);
 3. the unit (1200/wpm ms): the rhythm of the dots (a line at 1/(2u) in
-   the energy), refined by tracking the phase of the grid of units; the
-   carriers are then checked unit by unit (a dense CW message passes for
-   a carrier at the scale of seconds);
+   the energy), refined by tracking the phase of the grid of units, then
+   checked by decoding (within 8 %, the unit that explains the cycles
+   best); the carriers are then checked unit by unit (a dense CW message
+   passes for a carrier at the scale of seconds); the keyer's style is
+   measured too: exact timing (3 units between letters, 7 between words),
+   or letters spaced more (4, 5 units: then allowed, and the templates
+   built with the spacing seen);
 4. each unit integrated coherently and turned into a log-likelihood
    ratio on/off;
 5. the copies of the message added up - within a cycle and from cycle to
@@ -349,16 +353,26 @@ The decoder ([`core/cwdec.c`](../core/cwdec.c)):
 7. word by word: CALL LOC is searched in every copy (matched filter) and
    the copies added up again; this confirms the text of step 6 (a wrong
    period can give a wrong text, the same from cycle to cycle, that its
-   copies do not give back), and the other words - telemetry, which
+   copies do not give back; the same text sure at the period but doubtful
+   from the copies is refused), and the other words - telemetry, which
    changes from one cycle to the next - are decoded from their own cycle
-   only.
+   only;
+8. cycle by cycle: each cycle decoded alone; the same CALL LOC, every
+   character sure, in two cycles or more is accepted (two independent
+   decodes do not agree by chance) - good signals from keyers whose
+   timing is not exact (dashes of 2.7 units, letters 3.8 units apart),
+   whose copies do not add up well. Words before CALL ("VVV", "DE") are
+   allowed.
 
 A spot (`TWL_PROTO_CW`) is given only when every character is sure and
-the cycles agree: none in about 1500 simulated files, noise-only cycles
-and growing windows included. Measured (simulations, 15 wpm, CALL LOC
-right and accepted): with 8 cycles 100 % down to -18 dB (2500 Hz), with
-4 cycles -16 dB, with 2 cycles -14 dB; a classic CW decoder on one cycle
-needs about -10 dB; 20 wpm about 2 dB less. `cwl_texts` gives, for
+the cycles agree. In simulations (TWIST-Keyer, 864 files, noise-only
+cycles, about 4000 growing windows decoded as the application does): no
+wrong CALL LOC accepted, no wrong telemetry value. CALL LOC right and
+accepted, 15 wpm: 8 cycles 100 % at -16 dB (2500 Hz), 66 % at -18 dB;
+4 cycles 100 % at -14 dB; 2 cycles 91 % at -14 dB; 20 wpm about 2 dB
+less. A classic CW decoder on one cycle needs about -10 dB. Off the air:
+F1ZSA (144.476 MHz, VVV F1ZSA IN95VO, a keyer with letters 4 units apart
+and words 11), decoded. `cwl_texts` gives, for
 display, CALL LOC even when not sure (doubtful characters in lower
 case), and the other words of each cycle.
 
