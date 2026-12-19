@@ -144,6 +144,23 @@ public class SettingsTests
         Assert.Equal("Old card (MME)", cfg.Current.Audio.Input);          // the original is untouched
     }
 
+    // a copy of a profile: its memories only when asked (another band, another radio)
+    [Fact]
+    public void A_copied_profile_takes_its_memories_only_when_asked()
+    {
+        var cfg = new Settings();
+        cfg.Current.Name = "2 m";
+        cfg.Current.Memories.Add(new MemorySettings { Name = "F5ZZO", FrequencyMHz = 144.489 });
+        var vm = new SettingsViewModel(cfg, "x.json", [], []);
+        Assert.Equal(1, vm.CurrentMemoryCount);
+        Assert.Null(vm.NewProfile("70 cm", copyCurrent: true, memories: false));
+        Assert.Equal(0, vm.CurrentMemoryCount);
+        vm.Profile = "2 m";
+        Assert.Null(vm.NewProfile("2 m bis", copyCurrent: true, memories: true));
+        Assert.Equal(1, vm.CurrentMemoryCount);
+        Assert.Equal(1, cfg.Profiles.First(x => x.Name == "2 m").Memories.Count);     // the original untouched
+    }
+
     [Fact]
     public void Profiles_created_renamed_switched_and_deleted()
     {
@@ -155,14 +172,14 @@ public class SettingsTests
         Assert.False(vm.CanDeleteProfile);
 
         vm.CenterHz = "1450";
-        Assert.Contains("existe déjà", vm.NewProfile("2 m", true));
-        Assert.Contains("nom", vm.NewProfile("  ", true));
-        Assert.Null(vm.NewProfile("70 cm", copyCurrent: true));     // a copy, now shown
+        Assert.Contains("existe déjà", vm.NewProfile("2 m", true, false));
+        Assert.Contains("nom", vm.NewProfile("  ", true, false));
+        Assert.Null(vm.NewProfile("70 cm", copyCurrent: true, memories: false));     // a copy, now shown
         Assert.Equal(["2 m", "70 cm"], vm.Profiles);
         Assert.Equal("70 cm", vm.Profile);
         Assert.Equal("1450", vm.CenterHz);                         // with the edited value
         vm.CenterHz = "1700";
-        Assert.Null(vm.NewProfile("vierge", copyCurrent: false));   // the defaults
+        Assert.Null(vm.NewProfile("vierge", copyCurrent: false, memories: false));   // the defaults
         Assert.Equal("1500", vm.CenterHz);
         vm.DeleteProfile();
         Assert.Equal(["2 m", "70 cm"], vm.Profiles);

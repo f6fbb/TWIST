@@ -734,11 +734,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     // a new profile, a copy of the current one or the defaults, then shown
-    public string? NewProfile(string name, bool copyCurrent)
+    public int CurrentMemoryCount => _cfg.Profiles.FirstOrDefault(x => x.Name == _editing)?.Memories.Count ?? 0;
+
+    // memories: those of the current one copied too (not by default)
+    public string? NewProfile(string name, bool copyCurrent, bool memories)
     {
         if (CheckName(name, null) is string why) return why;
         if (!Leave()) return Error;
         var p = copyCurrent ? Settings.CloneOf(_cfg.Profiles.First(x => x.Name == _editing)) : new ProfileSettings();
+        if (!memories) p.Memories = new();
         p.Name = name.Trim();
         _cfg.Profiles.Add(p);
         Profiles.Add(p.Name);

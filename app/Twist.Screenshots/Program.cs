@@ -551,7 +551,7 @@ Shot(new ToolsWindow { DataContext = new ToolsViewModel() }, "tools");
 }
 Shot(new AboutWindow(), "about");
 Shot(new AboutWindow { CreditsOpen = true }, "about-credits");
-Shot(ProfileWindow.New("2 m", (_, _) => null), "profile-new");
+Shot(ProfileWindow.New("2 m", 3, (_, _, _) => null), "profile-new");
 Shot(new KeyRequestWindow(new SettingsViewModel(Demo(), "twist.json", [], [])), "key-request");
 foreach (var (ok, name) in new[] { (true, "key-request-sent"), (false, "key-request-refused") })
 {

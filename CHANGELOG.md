@@ -10,6 +10,14 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.6] - 2026-12-19
+
+A test version (not published as a Release).
+
+### Memories
+- A new profile copied from another one leaves its memories out, unless
+  "with its memories" is ticked (another band, another radio, usually).
+
 ## [1.1.0-beta.5] - 2026-12-19
 
 A test version (not published as a Release).

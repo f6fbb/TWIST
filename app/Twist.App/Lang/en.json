@@ -743,5 +743,6 @@
   "mémoire « {0} » : {1} MHz — sans CAT, régler la radio à la main": "memory \"{0}\": {1} MHz — no CAT, tune the radio by hand",
   "mémoire : fréquence « {0} » illisible": "memory: frequency \"{0}\" unreadable",
   "mémoire « {0} » {1} MHz ajoutée": "memory \"{0}\" {1} MHz added",
-  "mémoire « {0} » supprimée": "memory \"{0}\" deleted"
+  "mémoire « {0} » supprimée": "memory \"{0}\" deleted",
+  "avec ses mémoires ({0})": "with its memories ({0})"
 }
