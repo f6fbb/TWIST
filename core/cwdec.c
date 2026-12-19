@@ -1511,7 +1511,7 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
         }
     }
     if (pc[0]) {
-        snprintf(r->fixed, sizeof r->fixed, "%.47s", pc); r->fixed_ok = 1;
+        snprintf(r->fixed, sizeof r->fixed, "%.47s", pc); r->fixed_ok = 1; r->by_cycles = 1;
         if (!(wok && !strcmp(wr, pc))) { r->t0 = pct0; r->t1 = pct1; }
         if (gok && strcmp(gcl, pc)) V("period: %s, against the cycles - left\n", gcl);
         if (wok && strcmp(wr, pc)) V("word by word: %s, against the cycles - left\n", wr);

@@ -41,6 +41,8 @@ typedef struct {
     char   fixed[CW_TEXT_LEN];   /* "CALL LOC" (doubtful characters in lower
                                     case), "" if none                         */
     int    fixed_ok;             /* accepted: sure and confirmed by the cycles */
+    int    by_cycles;            /* accepted from cycles read alone, sure in
+                                    two or more (independent readings)        */
     double t0, t1;               /* the last copy of the fixed words, s       */
     int    ntext;
     cw_text_t text[CW_MAX_TEXTS];/* the other words, cycle by cycle           */

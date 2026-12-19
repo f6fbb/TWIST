@@ -299,7 +299,9 @@ TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s, twl_spot_t *spot
              * once (Z read ME), not twice */
             int again = r->fixed_ok && !strcmp(r->fixed, d->z[zi].deep);
             snprintf(d->z[zi].deep, CW_TEXT_LEN, "%s", r->fixed_ok ? r->fixed : "");
-            if (r->fixed_ok && !again) r->fixed_ok = 0;
+            /* (read alone, sure in two cycles: two independent readings
+             * already - no need to wait for the next decode) */
+            if (r->fixed_ok && !again && !r->by_cycles) r->fixed_ok = 0;
         }
     }
     free(a);

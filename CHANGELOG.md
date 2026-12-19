@@ -10,6 +10,16 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.12] - 2026-12-19
+
+A test version (not published as a Release).
+
+### CW of beacons
+- A CALL LOC read alone, sure, in two cycles (two independent readings)
+  is given at once again: beta.8 made it wait for the next deep
+  decoding, 30 s later - beyond the end of a 120 s recording (F1ZSA,
+  not decoded). The wait stays for the results of copies added up.
+
 ## [1.1.0-beta.11] - 2026-12-19
 
 A test version (not published as a Release).
