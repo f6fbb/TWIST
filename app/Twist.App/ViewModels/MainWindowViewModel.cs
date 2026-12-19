@@ -127,6 +127,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _footerSource = "";
     [ObservableProperty] private string _footerZone = "";
     [ObservableProperty] private string _footerCw = "";          // the CW in progress (Receiver.CwProgressed)
+    // the CW band under the waterfall: what is read live, and CALL LOC
+    // rebuilt from the copies read so far, character by character
+    [ObservableProperty] private string _cwLiveText = "";
+    [ObservableProperty] private string _cwLiveInfo = "";
+    public ObservableCollection<CwChar> CwCall { get; } = new();
+    public bool CwBandShown => SearchCw && HasCw;
 
     // waterfall and journal panels: open or folded; each of the three
     // parts (waterfall, spots, journal) can also be in a window of its own,
@@ -408,7 +414,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     partial void OnSearchTwistSChanged(bool value) => ApplySettings();
     partial void OnSearchTwistLChanged(bool value) => ApplySettings();
     partial void OnSearchPi4Changed(bool value) => ApplySettings();
-    partial void OnSearchCwChanged(bool value) => ApplySettings();
+    partial void OnSearchCwChanged(bool value) { ApplySettings(); OnPropertyChanged(nameof(CwBandShown)); }
     partial void OnCenterHzChanged(string value) => ApplySettings();
     partial void OnWidthHzChanged(string value) => ApplySettings();
     partial void OnRadioFrequencyChanged(string value)
@@ -852,13 +858,33 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     // it reads anything - what it holds, its next decode, what it reads
     void OnCwProgress(CwProgress c)
     {
-        if (_rx is null || !_rx.CwOn) { FooterCw = ""; return; }
+        if (_rx is null || !_rx.CwOn) { FooterCw = ""; CwLiveText = ""; CwLiveInfo = ""; CwCall.Clear(); return; }
+        ShowCwLive(c.Live);
         string held = L.F("{0:0.0} min d'audio", c.HeldSeconds / 60);
         string next = L.F("décodage dans {0:0} s", Math.Ceiling(c.NextInSeconds));
         FooterCw = c.Reading == ""
             ? L.F("CW : {0} · {1}", held, next)
             : c.Sure ? L.F("CW : {0} (sûr, {1:HH:mm}) · {2} · {3}", c.Reading, c.ReadUtc, held, next)
                      : L.F("CW : lecture {0} (incertain) · {1} · {2}", c.Reading, held, next);
+    }
+
+    // the live line: the end of the text read (a carrier: ▬), and the
+    // characters of CALL LOC with what each is worth (CwChar.Mark)
+    void ShowCwLive(CwLive? live)
+    {
+        if (live is not CwLive l || l.Freq <= 0)
+        {
+            CwLiveText = L.T("rien de lisible pour l'instant"); CwLiveInfo = ""; CwCall.Clear();
+            return;
+        }
+        var t = (l.Text ?? "").Replace("=", "▬").TrimEnd();
+        CwLiveText = t.Length > 90 ? "…" + t[^90..] : t;
+        string call = l.Call ?? "", marks = l.Marks ?? "";
+        CwCall.Clear();
+        for (int i = 0; i < call.Length; i++)
+            CwCall.Add(new CwChar(call[i] == '?' ? "·" : call[i].ToString(), i < marks.Length ? marks[i] : '0'));
+        CwLiveInfo = call == "" ? L.F("{0:0} Hz", l.Freq)
+                   : L.F("{0:0} Hz · {1} copies{2}", l.Freq, l.Copies, l.Sure != 0 ? L.T(" · sûr") : "");
     }
 
     void OnCw(List<(DateTime start, CwText text)> list)
@@ -1099,4 +1125,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         Pi4Expire(DateTime.UtcNow, all: true);
         _rx?.Dispose();
     }
+}
+
+// a character of the CALL LOC being rebuilt: Mark '2' sure, '1' read once,
+// '0' never read, 'x' read differently, ' ' between the words
+public sealed record CwChar(string Text, char Mark)
+{
+    public bool Sure => Mark == '2';
+    public bool Once => Mark == '1';
+    public bool Clash => Mark == 'x';
+    public bool None => Mark == '0' || Mark == ' ';
 }

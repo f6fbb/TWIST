@@ -307,6 +307,33 @@
               <Button Classes="link" Command="{Binding UndoClearCommand}">Annuler</Button>
             </StackPanel>
           </Border>
+          <!-- the CW read live (CW searched): the end of what the fast reading
+               reads, and CALL LOC rebuilt from all its copies, each character
+               by what it is worth: sure (read the same twice), read once,
+               never read (·), read differently -->
+          <Border DockPanel.Dock="Top" Padding="12,6" Margin="0,0,0,4" Background="{DynamicResource Strip}"
+                  BorderBrush="{DynamicResource Line}" BorderThickness="0,1" IsVisible="{Binding CwBandShown}">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Classes="proto cw" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0" Text="CW" />
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="12,0,0,0"
+                          ToolTip.Tip="Indicatif et locator reconstruits à partir de toutes les copies lues : en couleur, lu deux fois à l'identique (sûr) ; en orangé, lu une fois ; en rouge, lu différemment ; · jamais lu">
+                <ItemsControl ItemsSource="{Binding CwCall}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CwChar">
+                      <TextBlock Classes="mono cwchar" FontSize="16" FontWeight="Bold" Text="{Binding Text}"
+                                 Classes.sure="{Binding Sure}" Classes.once="{Binding Once}" Classes.clash="{Binding Clash}" Classes.none="{Binding None}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center" Text="{Binding CwLiveInfo}" />
+              </StackPanel>
+              <TextBlock Classes="mono" FontSize="13" VerticalAlignment="Center" TextAlignment="Right"
+                         TextTrimming="CharacterEllipsis" Foreground="{DynamicResource JournalText}" Text="{Binding CwLiveText}" />
+            </DockPanel>
+          </Border>
           <!-- a doubtful callsign: its line greyed (class doubt, set as the row
                is loaded); right click or Delete: the line leaves the list -->
           <DataGrid x:Name="SpotsGrid" ItemsSource="{Binding Spots}" IsReadOnly="True" CanUserReorderColumns="False"

@@ -10,6 +10,27 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.4] - 2026-12-19
+
+A test version (not published as a Release).
+
+### CW of beacons
+- The copies read are kept, not only the audio: each pass of the fast
+  reading adds the copies of CALL LOC it reads (characters not read:
+  '?') to those of the passes before, and CALL LOC is rebuilt from them
+  character by character, as one listening does: given when each
+  character has been read the same twice, with nothing against (or once
+  without a doubt). Two copies each partly read can make one sure.
+- A CW band above the spots (CW searched): what is read live (a carrier
+  shown ▬) and CALL LOC being rebuilt, each character in colour when
+  sure, amber when read once, red when read differently, · when never
+  read; the tone and the number of copies.
+- A letter cut by a stretch too weak to read, or by the start or the end
+  of the audio, is '?' (it was read as what was left of it).
+- `libcw`: `cwl_live` (what the last decode read, and the rebuilding);
+  `cwd -L` prints it after each decode. cwd decodes every 10 s of the
+  file, as the application does.
+
 ## [1.1.0-beta.3] - 2026-12-19
 
 A test version (not published as a Release).

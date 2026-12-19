@@ -71,6 +71,24 @@ TWL_API double cwl_held(const cwl_decoder *d);
 TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s,
                        twl_spot_t *spots, int max_spots);
 
+/* What the last decode read, for display (its zone: f_center): the end
+ * of the text read by the fast reading ('=': a carrier, '?': a letter
+ * not read), and CALL LOC as rebuilt from all the copies read so far -
+ * its passes' results are kept, as one listening does: marks, one per
+ * character of call: '2' sure (read the same twice or more), '1' read
+ * once, '0' never read, 'x' read differently, ' ' between the words.
+ * Returns 0, -1 if d or live is NULL. */
+typedef struct {
+    char   text[400];
+    char   call[48];
+    char   marks[48];
+    int    ncopies;      /* the copies of CALL LOC voting */
+    int    sure;         /* every character sure: the spot */
+    double freq;         /* the tone read, Hz (0: nothing read) */
+    double f_center;     /* the zone of that decode */
+} cwl_live_t;
+TWL_API int cwl_live(const cwl_decoder *d, cwl_live_t *live);
+
 /* The texts of the last decode, for display: the first, kind 0, its
  * CALL LOC even when not sure (doubtful characters in lower case); then,
  * kind 1, the other words of each cycle (telemetry...) decoded from that

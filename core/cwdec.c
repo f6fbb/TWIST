@@ -762,6 +762,29 @@ static int is_call_loc(const char *t)
     }
     return set[G_L4] || set[G_L6];
 }
+/* could t be "CALL LOC" ('?': a character not read, any) */
+static int is_call_loc_wild(const char *t)
+{
+    int set[NST] = {0}, nxt[NST];
+    set[G_B] = 1;
+    for (; *t; t++) {
+        const char *q = strchr(ALPHA, *t);
+        int s0, s1;
+        if (*t == ' ') s0 = s1 = NSYM;
+        else if (*t == '?') { s0 = 0; s1 = 35; }
+        else if (q) s0 = s1 = (int)(q - ALPHA);
+        else return 0;
+        memset(nxt, 0, sizeof nxt);
+        for (int st = 0; st < NST; st++) if (set[st])
+            for (int sy = s0; sy <= s1; sy++) {
+                int nx[3], k = g_next(MODE_CL, st, sy, nx);
+                for (int i = 0; i < k; i++) nxt[nx[i]] = 1;
+            }
+        memcpy(set, nxt, sizeof set);
+    }
+    return set[G_L4] || set[G_L6];
+}
+int cw_is_call_loc(const char *t) { return is_call_loc(t); }
 /* is w a callsign (the CALL of the syntax) */
 static int is_callsign(const char *w)
 {
@@ -1666,13 +1689,13 @@ int cw_fast(const float *x, long n, int fs, double fc, double tol, cw_result_t *
     /* the text, each character with its time */
     /* clean: every run of the character far from the limits of its class
      * and 15 dB or more over the noise; and the gap after it too */
-    char sym[16]; int nsy = 0, nt = 0, cln = 1, ri0 = 0; double ts = 0;
+    char sym[16]; int nsy = 0, nt = 0, cln = 1, ri0 = 0, brk = 0, after_unk = 1; double ts = 0;
     int cap = TXT * 4 - 4;
 #define ON_CLEAN(d) ((d) < 2 * u ? (d) > 0.4 * u && (d) < 1.5 * u : (d) > 2.3 * u && (d) < 4 * u)
     for (int i = 0; i <= nr && nt < cap; i++) {
         int end = i == nr;
         if (!end && rn[i].on == 1 && rn[i].d <= 5 * u) {
-            if (!nsy) { ts = rn[i].t; cln = 1; ri0 = i; }
+            if (!nsy) { ts = rn[i].t; cln = 1; ri0 = i; brk = after_unk || i == 0; after_unk = 0; }
             if (!(rn[i].q >= QCLEAN && ON_CLEAN(rn[i].d))) cln = 0;
             if (nsy < 15) sym[nsy++] = rn[i].d < 2 * u ? '.' : '-';
             else nsy = 99;
@@ -1686,9 +1709,10 @@ int cw_fast(const float *x, long n, int fs, double fc, double tol, cw_result_t *
         /* the gap after the letter: clear (not 1.7 to 2.6 units, nor 4.6 to
          * 5.8 - between letter and word) */
         if (!end && nsy && (rn[i].on != 0 || (rn[i].d > 1.7 * u && rn[i].d < 2.6 * u) || (rn[i].d > 4.6 * u && rn[i].d < 5.8 * u) || rn[i].q < QCLEAN)) cln = 0;
+        if (rn[i].on == -1 || end) brk = 1;          /* cut by a stretch not read, or the end */
         if (nsy) {
             char c = '?';
-            if (nsy < 16) {
+            if (nsy < 16 && !brk) {
                 sym[nsy] = 0;
                 for (int q = 0; q < NSYM; q++) if (!strcmp(CODE[q], sym)) { c = ALPHA[q]; break; }
             }
@@ -1696,11 +1720,21 @@ int cw_fast(const float *x, long n, int fs, double fc, double tol, cw_result_t *
         }
         if (end) break;
         int sp = rn[i].on != 0 || rn[i].d >= 5 * u;
-        if (rn[i].on == -1 && nt > 0) { tc[nt] = rn[i].t; text[nt++] = '?'; }
+        if (rn[i].on == -1) after_unk = 1;           /* (the next letter may have lost its start) */
         if (sp && nt > 0 && text[nt - 1] != ' ') { tc[nt] = rn[i].t; text[nt++] = ' '; }
+        if (rn[i].on == 1 && nt + 2 < cap && (nt < 2 || text[nt - 2] != '=')) {   /* a carrier */
+            tc[nt] = rn[i].t; text[nt++] = '='; tc[nt] = rn[i].t + rn[i].d; text[nt++] = ' ';
+            if (lg && getenv("CWD_CLEAN")) fprintf(lg, "carrier %.2f +%.2f\n", rn[i].t, rn[i].d);
+        }
     }
     text[nt] = 0;
     V("fast: %s\n", text);
+    /* what was read, for display: the end of it */
+    {
+        int a = nt > CW_LIVE_LEN - 1 ? nt - (CW_LIVE_LEN - 1) : 0;
+        memcpy(r->live, text + a, nt - a + 1);
+        r->live_end = nt ? tc[nt - 1] : 0;
+    }
     if (lg && getenv("CWD_CLEAN")) { for (int i = 0; i < nt; i++) fputc(text[i] == ' ' ? ' ' : ck[i] ? '+' : '-', lg); fputc('\n', lg); }
     /* the CALL LOC read whole: each pair of words */
     {
@@ -1719,6 +1753,18 @@ int cw_fast(const float *x, long n, int fs, double fc, double tol, cw_result_t *
             char c[TXT];
             if (strlen(wd[i]) + strlen(wd[i + 1]) + 2 > 40) continue;
             snprintf(c, sizeof c, "%s %s", wd[i], wd[i + 1]);
+            /* every copy, characters not read included, for the
+             * reconstruction (libcw: the copies of the passes kept) */
+            if (is_call_loc_wild(c) && r->ncopy < CW_MAX_COPIES) {
+                int kn = 0, L = 0;
+                for (const char *q = c; *q; q++) if (*q != ' ') { L++; kn += *q != '?'; }
+                if (kn * 5 >= L * 3) {
+                    cw_copy_t *cp = &r->copy[r->ncopy++];
+                    cp->t = wt[i]; cp->t1 = we[i + 1];
+                    snprintf(cp->cl, sizeof cp->cl, "%s", c);
+                    cp->clean = kn == L && copy_clean(rn, r0[wa[i]], r1[wz[i + 1]], r1[wz[i]], NULL);
+                }
+            }
             if (!is_call_loc(c)) continue;
             int k;
             for (k = 0; k < ncl; k++) if (!strcmp(cl[k], c)) break;

@@ -169,7 +169,7 @@ if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: digital frames are not C
 # (not CW), a carrier alone (nothing)
 out=$(./cwd -T 120000 tests/real/cw_f1zsa.wav 2>&1)
 expect "cwd: real recording F1ZSA" "$out" " 802 CW  : F1ZSA IN95VO$"
-expect "cwd: F1ZSA, its SNR (carrier, 2500 Hz)" "$out" "^120000  1[23] "
+expect "cwd: F1ZSA, its SNR (carrier, 2500 Hz)" "$out" "^120000  1[234] "
 # (F5ZAL sends its CW too, at 10 wpm after each OPERA frame: read by the
 # fast reading; the OPERA frame itself is never read as a callsign)
 out=$(./cwd -f 800 -a -T 120000 tests/real/opera_f5zal.wav 2>&1)

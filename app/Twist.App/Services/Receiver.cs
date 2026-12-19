@@ -17,7 +17,7 @@ public sealed record PassInfo(DateTime EndUtc, double Seconds, int Spots, double
 // Where the CW decoder is (each pass): the audio it holds, the seconds to
 // its next decode, what its last decode read (CALL LOC, sure or not; ""
 // none yet) and when.
-public sealed record CwProgress(double HeldSeconds, double NextInSeconds, string Reading, bool Sure, DateTime? ReadUtc);
+public sealed record CwProgress(double HeldSeconds, double NextInSeconds, string Reading, bool Sure, DateTime? ReadUtc, CwLive? Live = null);
 
 // The continuous receiver (docs/SPECIFICATION.md, section 2): the sound
 // card (or a WAV file) feeds the capture ring buffer of libtwist; a
@@ -435,7 +435,7 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
     double _cwAudio;                // seconds of audio given since its last decode
     readonly List<(string call, DateTime start)> _cwSeen = new();
     readonly List<DateTime> _cwTextSeen = new();
-    string _cwReading = ""; bool _cwSure; DateTime? _cwReadUtc;
+    string _cwReading = ""; bool _cwSure; DateTime? _cwReadUtc; CwLive? _cwLive;
 
     // the radio moved to another frequency: the audio held for CW is that
     // of the beacon before - dropped (from any thread; done at the next pass)
@@ -449,8 +449,8 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
         if (_cw is null) return 0;
         bool on; CwSettings cs;
         lock (_lock) { on = _cwOn; cs = _cwSettings; }
-        if (Interlocked.Exchange(ref _cwReset, 0) == 1 && _cwFrom >= 0) { _cw.Clear(); _cwFrom = Count(); _cwAudio = 0; _cwReading = ""; _cwSure = false; _cwReadUtc = null; }
-        if (!on) { if (_cwFrom >= 0) { _cw.Clear(); _cwFrom = -1; _cwReading = ""; _cwReadUtc = null; } return 0; }
+        if (Interlocked.Exchange(ref _cwReset, 0) == 1 && _cwFrom >= 0) { _cw.Clear(); _cwFrom = Count(); _cwAudio = 0; _cwReading = ""; _cwSure = false; _cwReadUtc = null; _cwLive = null; }
+        if (!on) { if (_cwFrom >= 0) { _cw.Clear(); _cwFrom = -1; _cwReading = ""; _cwReadUtc = null; _cwLive = null; } return 0; }
         int fs = _audio.Stats.Rate;
         if (fs <= 0) return 0;
         long now = Count();
@@ -469,7 +469,7 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
         }
         if (_cwAudio < CwEvery || _cw.Held < CwFirst)
         {
-            CwProgressed?.Invoke(new CwProgress(_cw.Held, Math.Max(CwEvery - _cwAudio, CwFirst - _cw.Held), _cwReading, _cwSure, _cwReadUtc));
+            CwProgressed?.Invoke(new CwProgress(_cw.Held, Math.Max(CwEvery - _cwAudio, CwFirst - _cw.Held), _cwReading, _cwSure, _cwReadUtc, _cwLive));
             return 0;
         }
         _cwAudio = 0;
@@ -483,17 +483,27 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
             zones.Add(cs with { FCenter = ook.FCenter, Tol = ook.Tol });
         var spots = new List<TwlSpot>();
         var texts = new List<CwText>();
+        CwLive? live = null;
         foreach (var z in zones)
         {
             var (sp, tx) = _cw.Decode(z);
             spots.AddRange(sp);
             texts.AddRange(tx);
+            // what is read live: the zone where something is read - sure
+            // first, then the most copies, then the most text
+            var l = _cw.Live();
+            if (l.Freq <= 0) continue;
+            if (live is not CwLive b || Better(l, b)) live = l;
         }
+        if (live is not null) _cwLive = live;
+        static bool Better(CwLive a, CwLive b) =>
+            a.Sure != b.Sure ? a.Sure > b.Sure : a.Copies != b.Copies ? a.Copies > b.Copies
+            : (a.Text ?? "").Trim('?', ' ', '=').Length > (b.Text ?? "").Trim('?', ' ', '=').Length;
         // what it reads (for the status bar): a sure CALL LOC first
         var reading = texts.Where(t => t.Kind == 0).OrderByDescending(t => t.Ok).FirstOrDefault();
         _cwReading = reading.Text ?? ""; _cwSure = reading.Ok != 0;
         if (_cwReading != "") _cwReadUtc = endUtc;
-        CwProgressed?.Invoke(new CwProgress(_cw.Held, CwEvery, _cwReading, _cwSure, _cwReadUtc));
+        CwProgressed?.Invoke(new CwProgress(_cw.Held, CwEvery, _cwReading, _cwSure, _cwReadUtc, _cwLive));
         // the newest sample is at endUtc: the times from the oldest kept
         var t0 = endUtc.AddSeconds(-_cw.Held);
         int fresh = 0;

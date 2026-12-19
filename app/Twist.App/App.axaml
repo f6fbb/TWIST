@@ -228,6 +228,19 @@
     <Style Selector="TextBlock.proto.pi4">
       <Setter Property="Foreground" Value="{DynamicResource Pi4}" />
     </Style>
+    <!-- the CW band: the characters of CALL LOC being rebuilt -->
+    <Style Selector="TextBlock.cwchar.sure">
+      <Setter Property="Foreground" Value="{DynamicResource Cw}" />
+    </Style>
+    <Style Selector="TextBlock.cwchar.once">
+      <Setter Property="Foreground" Value="{DynamicResource Amber}" />
+    </Style>
+    <Style Selector="TextBlock.cwchar.clash">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorText}" />
+    </Style>
+    <Style Selector="TextBlock.cwchar.none">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
     <Style Selector="TextBlock.proto.cw">
       <Setter Property="Foreground" Value="{DynamicResource Cw}" />
     </Style>

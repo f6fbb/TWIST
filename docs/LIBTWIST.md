@@ -338,6 +338,11 @@ the keyer's weighting); a long "on" is a carrier. No carriers needed, no
 grid. Accepted: the same CALL LOC read whole twice, or once without a
 doubt (each element and gap well inside its class, measured on the copy
 itself; steady level, 15 dB over the noise) with nothing else read.
+The copies of each pass are kept (their readings, '?' where a letter was
+not read), and CALL LOC is rebuilt from all of them, character by
+character: each character sure once read the same twice with nothing
+against (a clean copy counts twice). `cwl_live` gives what was read and
+the rebuilding, for display (the CW band of TWIST Console, `cwd -L`).
 
 **The deep decoding** (`cw_analyse`), for weak signals, from 60 s and
 then every 30 s of new audio; the fast reading's CALL LOC goes first,

@@ -25,6 +25,14 @@ typedef struct {
     int    ok;                   /* every character sure */
 } cw_text_t;
 
+#define CW_MAX_COPIES 32
+#define CW_LIVE_LEN   400
+typedef struct {
+    double t, t1;                /* the copy's start and end, s               */
+    char   cl[CW_TEXT_LEN];      /* "CALL LOC", '?' where not read            */
+    int    clean;                /* read without a doubt (cw_fast)            */
+} cw_copy_t;
+
 typedef struct {
     double freq;                 /* the beacon's tone, Hz (0: none found)     */
     double snr;                  /* the carriers' level, dB in 2500 Hz        */
@@ -36,6 +44,11 @@ typedef struct {
     double t0, t1;               /* the last copy of the fixed words, s       */
     int    ntext;
     cw_text_t text[CW_MAX_TEXTS];/* the other words, cycle by cycle           */
+    /* cw_fast only: */
+    int    ncopy;
+    cw_copy_t copy[CW_MAX_COPIES];/* each copy of CALL LOC read               */
+    char   live[CW_LIVE_LEN];    /* the end of the text read ('=': a carrier) */
+    double live_end;             /* the time of its last character, s         */
 } cw_result_t;
 
 /* Analyses n samples x (mono, any scale) at fs Hz, the tone searched in
@@ -51,5 +64,8 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol,
  * more, and more often than any other. Same arguments and returns. */
 int cw_fast(const float *x, long n, int fs, double fc, double tol,
             cw_result_t *r, FILE *log);
+
+/* t is "CALL LOC" exactly (the syntax of the decoder) */
+int cw_is_call_loc(const char *t);
 
 #endif

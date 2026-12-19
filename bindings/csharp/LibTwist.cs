@@ -61,6 +61,22 @@ namespace Twist.Native
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 48)] public string Text;
     }
 
+    // What the last CW decode read (cwl_live_t), for display: the end of
+    // the text read ('=' a carrier, '?' a letter not read) and CALL LOC
+    // rebuilt from all the copies read so far; Marks, one per character
+    // of Call: '2' sure, '1' read once, '0' never read, 'x' read differently.
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+    public struct CwLive
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 400)] public string Text;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 48)] public string Call;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 48)] public string Marks;
+        public int Copies;
+        public int Sure;
+        public double Freq;         // Hz, 0: nothing read
+        public double FCenter;      // the zone decoded
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct TwlSettings
     {
@@ -314,6 +330,8 @@ namespace Twist.Native
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int cwl_texts(IntPtr d, [Out] CwText[] texts, int max);
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern IntPtr cwl_last_error(IntPtr d);
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int cwl_live(IntPtr d, out CwLive live);
     }
 
     // ---- what the application uses ----
@@ -570,6 +588,9 @@ namespace Twist.Native
             int k = Cwl.cwl_texts(d, texts, texts.Length);
             return (spots[..n], texts[..k]);
         }
+
+        // what the last Decode read (its zone), for display
+        public CwLive Live() => Cwl.cwl_live(d, out var l) == 0 ? l : default;
 
         public void Dispose()
         {
