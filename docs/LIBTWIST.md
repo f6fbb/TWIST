@@ -317,13 +317,17 @@ alone or with TWIST, OPERA, PI4 frames, the CW on its own tone (FSK
 beacon, 800 Hz usually) or on the carrier's (OOK beacon). Nothing else
 is assumed of the order or of the lengths.
 
-It works differently from the frame decoders: a CW message is decoded
-from several cycles added up, so it needs several minutes of audio,
-more than a pass is given. It keeps the audio itself: the caller gives
-it the new samples as they come (`cwl_push`, any rate: decimated to
-about 8 kHz above 12 kHz; 10 minutes kept by default, 20 MB), and asks
-for a decode from time to time (`cwl_decode`, every 30 s in TWIST
-Console; about a second of computing for ten minutes of audio). Its
+It works differently from the frame decoders: a CW message is read
+over more than a pass (a strong signal: its copies one by one; a weak
+one: several cycles added up, a few minutes of audio). It keeps the
+audio itself: the caller gives it the new samples as they come
+(`cwl_push`, any rate: decimated to about 8 kHz above 12 kHz; 10
+minutes kept by default, 20 MB), and asks for a decode often
+(`cwl_decode`, every 10 s in TWIST Console: the fast reading each time,
+the deep decoding every 30 s of new audio). Its SNR: dB in 2500 Hz, the
+carrier-on power minus 3 dB - the convention of the OOK frames (average
+power over a frame, as the official OPERA software), so that one
+transmitter shows the same SNR in CW and in its frames. Its
 settings are its own (`cwl_settings_t`: the tone of the CW, the width
 of its search, the minutes kept): `twl_settings_t` is unchanged.
 

@@ -317,6 +317,11 @@ TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s, twl_spot_t *spot
         }
     }
     free(rf);
+    /* the SNR given: that of the OOK frames (TWIST, OPERA: average power
+     * over a frame, the official OPERA software's convention) - the
+     * carrier-on power minus 3 dB - so that one transmitter shows the
+     * same SNR in CW and in its frames */
+    r->snr -= 3.0103;
     int ns = 0;
     if (r->fixed[0]) {
         cwl_text_t *t = &d->texts[d->ntexts++];

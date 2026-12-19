@@ -68,7 +68,9 @@ TWL_API double cwl_held(const cwl_decoder *d);
  * CALL LOC, only when sure) and returns their number, or -1 on error.
  * Times are in seconds from the oldest sample kept (the newest:
  * cwl_held), the spot's those of the last copy of CALL LOC; proto
- * TWL_PROTO_CW; snr: the signal's level (dB in 2500 Hz). */
+ * TWL_PROTO_CW; snr: dB in 2500 Hz, the carrier-on power minus 3 dB -
+ * the convention of the OOK frames (TWIST, OPERA: average power over a
+ * frame), so that one transmitter shows the same SNR in CW and in them. */
 TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s,
                        twl_spot_t *spots, int max_spots);
 
@@ -101,7 +103,7 @@ typedef struct {
                             cycles agreeing)                                */
     double start, end;   /* s                                               */
     double freq;         /* Hz                                              */
-    double snr;          /* dB in 2500 Hz (the carriers)                    */
+    double snr;          /* dB in 2500 Hz (carrier-on - 3 dB, as the frames) */
     double wpm;          /* speed of the CW                                 */
     char   text[48];     /* NUL-terminated                                  */
 } cwl_text_t;

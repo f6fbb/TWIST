@@ -10,6 +10,16 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.10] - 2026-12-19
+
+A test version (not published as a Release).
+
+### CW of beacons
+- Its SNR in the convention of the OOK frames (TWIST, OPERA: average
+  power over a frame, the official OPERA software's): the carrier-on
+  power minus 3 dB. It was the carrier-on power: F5ZAL showed 13 dB in
+  CW, 10 dB in OPERA, from the same transmitter.
+
 ## [1.1.0-beta.9] - 2026-12-19
 
 A test version (not published as a Release).

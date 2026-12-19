@@ -53,8 +53,9 @@ static void usage(FILE *out, const char *argv0)
     fprintf(out, "Output (stdout): HHMMSS SNR   DT   DF MODE : TEXT, sorted by DT (s from\n");
     fprintf(out, "the start of the file). MODE CW: CALLSIGN LOCATOR, DT its last copy;\n");
     fprintf(out, "MODE CW+: the other words of one cycle (telemetry...), decoded from that\n");
-    fprintf(out, "cycle alone, DT the cycle's start. SNR: the carriers' level, dB in\n");
-    fprintf(out, "2500 Hz. DF: the tone, Hz. A result is given only when every character\n");
+    fprintf(out, "cycle alone, DT the cycle's start. SNR: dB in 2500 Hz, the carrier-on\n");
+    fprintf(out, "power minus 3 dB, as twistd and operad give it for a frame (same\n");
+    fprintf(out, "transmitter, same SNR). DF: the tone, Hz. A result is given only when every character\n");
     fprintf(out, "is sure and, for CW, the cycles agree.\n");
 }
 

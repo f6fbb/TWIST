@@ -108,7 +108,7 @@ public class CwTests
         Assert.Equal("JN03XX", p.Loc);
         Assert.Equal(TwlProto.Cw, p.Proto);
         Assert.InRange(p.Freq, 798, 802);
-        Assert.InRange(p.Snr, -14, -10);
+        Assert.InRange(p.Snr, -17, -13);                // (-12 dB carrier-on: -15 as the frames)
         Assert.True(textOk);
         // the last copy of the last cycle: its start
         Assert.InRange(p.Start, 0, x.Length / (double)fs);
