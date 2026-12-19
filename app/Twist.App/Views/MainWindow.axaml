@@ -15,6 +15,53 @@
         <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding ProfileNames}" SelectedItem="{Binding CurrentProfile}"
                   IsVisible="{Binding SeveralProfiles}" MinWidth="140" Margin="0,2" VerticalAlignment="Center"
                   ToolTip.Tip="Profil : carte son, radio, décodage et balise (Fichier › Réglages pour les modifier)" />
+        <!-- the memories of the profile: one chosen tunes the radio (CAT);
+             + adds one (the frequency now), ✎ changes the one chosen -->
+        <Button DockPanel.Dock="Right" Classes="head" Padding="6,2" Margin="0,2,12,2" VerticalAlignment="Center" Content="✎"
+                IsEnabled="{Binding MemorySelected}" Command="{Binding PrepareMemoryEditCommand}"
+                ToolTip.Tip="Modifier la mémoire choisie">
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight">
+              <StackPanel Spacing="6" Width="240">
+                    <TextBlock Classes="muted" Text="Nom" />
+                    <TextBox Text="{Binding MemName}" />
+                    <TextBlock Classes="muted" Text="Fréquence du cadran (MHz USB)" />
+                    <TextBox Classes="mono" Text="{Binding MemFreq}" Watermark="144,489 000" />
+                <Button Classes="link" Command="{Binding MemoryFromRadioCommand}">Prendre la fréquence de la radio</Button>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Button Classes="ok" Command="{Binding SaveMemoryCommand}">Enregistrer</Button>
+                  <Button Command="{Binding MoveMemoryCommand}" CommandParameter="up" ToolTip.Tip="Monter dans la liste">▲</Button>
+                  <Button Command="{Binding MoveMemoryCommand}" CommandParameter="down" ToolTip.Tip="Descendre dans la liste">▼</Button>
+                  <Button Command="{Binding DeleteMemoryCommand}">Supprimer</Button>
+                </StackPanel>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <Button DockPanel.Dock="Right" Classes="head" Padding="6,2" Margin="2,2" VerticalAlignment="Center" Content="+"
+                Command="{Binding PrepareMemoryAddCommand}"
+                ToolTip.Tip="Mémoriser la fréquence de la radio (une station de ce profil)">
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight">
+              <StackPanel Spacing="6" Width="240">
+                    <TextBlock Classes="muted" Text="Nom" />
+                    <TextBox Text="{Binding MemName}" />
+                    <TextBlock Classes="muted" Text="Fréquence du cadran (MHz USB)" />
+                    <TextBox Classes="mono" Text="{Binding MemFreq}" Watermark="144,489 000" />
+                <Button Classes="ok" Command="{Binding AddMemoryCommand}">Ajouter</Button>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Memories}" SelectedItem="{Binding SelectedMemory}"
+                  IsVisible="{Binding HasMemories}" MinWidth="170" Margin="0,2" VerticalAlignment="Center"
+                  PlaceholderText="Mémoires" ToolTip.Tip="Mémoires du profil : la radio va sur la fréquence choisie (CAT)">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:MemoryItem">
+              <TextBlock Classes="mono" Text="{Binding Display}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
         <Menu>
           <MenuItem Header="_Fichier">
             <MenuItem Header="Rejouer un fichier WAV…" Command="{Binding OpenWavFileCommand}" />

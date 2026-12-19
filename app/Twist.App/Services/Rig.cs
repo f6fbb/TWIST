@@ -261,6 +261,22 @@ public sealed class Rig : IDisposable
         }
     }
 
+    // Tunes the radio (the dial, Hz); not while transmitting. null if done,
+    // else the reason. The next reading ("f") shows what the radio took.
+    public string? SetFrequency(double hz)
+    {
+        if (PttOn) return L.T("émission en cours");
+        if (!Connected) return L.T("pas de liaison CAT");
+        try
+        {
+            var r = Command(string.Create(CultureInfo.InvariantCulture, $"F {hz:0}"), true);
+            if (Rprt(r) != 0) return L.F("fréquence refusée par la radio (RPRT {0})", Rprt(r));
+            FrequencyHz = hz;
+            return null;
+        }
+        catch (Exception e) { return e.Message; }
+    }
+
     // Keys or releases the PTT; false with the reason in Message.
     public bool SetPtt(bool on)
     {

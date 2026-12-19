@@ -99,6 +99,9 @@ public sealed class Settings
             p.Audio ??= new(); p.Radio ??= new(); p.Decoding ??= new(); p.Beacon ??= new();
             p.Beacon.Steps ??= new();
             p.Beacon.Steps.RemoveAll(x => x is null);
+            p.Memories ??= new();
+            p.Memories.RemoveAll(m => m is null || !(m.FrequencyMHz > 0));
+            foreach (var m in p.Memories) m.Name ??= "";
             p.Name ??= "Station";
         }
         if (Profiles.Count == 0) Profiles.Add(new());
@@ -127,6 +130,15 @@ public sealed class ProfileSettings
     public RadioSettings Radio { get; set; } = new();
     public DecodingSettings Decoding { get; set; } = new();
     public BeaconSettings Beacon { get; set; } = new();
+    // the stations of this profile: a name and the dial frequency, sent to
+    // the radio (CAT) when chosen in the title bar
+    public List<MemorySettings> Memories { get; set; } = new();
+}
+
+public sealed class MemorySettings
+{
+    public string Name { get; set; } = "";
+    public double FrequencyMHz { get; set; }              // dial frequency, USB
 }
 
 public sealed class AudioSettings

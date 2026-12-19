@@ -421,6 +421,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         double old = Volatile.Read(ref _radioMHz), mhz = Num(value) is double m && m > 0 ? m : 0;
         Volatile.Write(ref _radioMHz, mhz);   // for the decoding thread (WAV names)
+        if (old > 0 && mhz > 0 && Math.Abs(mhz - old) > 1e-7 && !_loading) { _prevMHz = old; _freqChangedUtc = DateTime.UtcNow; }
+        SyncMemorySelection();
         // another frequency (more than 1 kHz away: not a CAT tweak): the CW
         // decoder starts afresh, its audio was the beacon before
         if (old > 0 && mhz > 0 && Math.Abs(mhz - old) > 0.001) _rx?.CwRestart();
@@ -496,6 +498,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         Zones(p.Decoding);
         RadioFrequency = FormatMHz(p.Radio.FrequencyMHz);
         Volatile.Write(ref _radioMHz, p.Radio.FrequencyMHz);   // (no change event if the text is the same)
+        LoadMemories();
         _cfg.Profile = _cfg.Current.Name;           // (an unknown name becomes the first profile)
         // the list rebuilt only if the names changed: emptied, the combo box
         // lost its selection and showed nothing (testers, 0.18)
@@ -729,7 +732,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             w.vm.LocTip = Pi4Tip(loc, c.Call, after: true);
             var done = w.s with { Call = c.Call.ToLowerInvariant() };
             _book.Heard(c.Call, w.s.Loc);
-            PublishSpot(done, Num(RadioFrequency) is double fmhz && fmhz > 0 ? fmhz + done.FreqHz / 1e6 : null);
+            PublishSpot(done, RfMHz(done.StartUtc, done.FreqHz));
             WriteCsv(done);
             Log(L.F("PI4 /{0} : indicatif {1} (trame suivante)", loc, c.Call));
         }
@@ -811,7 +814,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         if (doubt is null && s.Call != "")
         {
-            PublishSpot(shown, Num(RadioFrequency) is double fmhz && fmhz > 0 ? fmhz + s.FreqHz / 1e6 : null);
+            PublishSpot(shown, RfMHz(s.StartUtc, s.FreqHz));
             // the chime, for spots received live only (not a file replayed)
             if (_cfg.Interface.SpotSound && SelectedSource is { IsFile: false, Path: null }) Services.Chime.Play();
         }
@@ -833,7 +836,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var da = s.Loc != "" && Locator != "" ? Maidenhead.DistanceAzimuth(Locator, s.Loc) : null;
         try
         {
-            double? rf = Num(RadioFrequency) is double mhz && mhz > 0 ? mhz + s.FreqHz / 1e6 : null;
+            double? rf = RfMHz(s.StartUtc, s.FreqHz);
             _csv.Append(s with { StartUtc = NearestSecond(s.StartUtc) }, Engine.Label(s.Proto), rf, da?.km, da?.az, _rx?.SourceName ?? "", doubt);
             _csvFailed = false;
         }

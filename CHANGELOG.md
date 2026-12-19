@@ -10,6 +10,21 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.5] - 2026-12-19
+
+A test version (not published as a Release).
+
+### Memories
+- Each profile has a list of memories (a name, the radio's dial
+  frequency), in the title bar next to the profile. One chosen tunes the
+  radio by CAT (rigctld "F"); without CAT it sets the frequency of the
+  spots (the radio tuned by hand). Not while transmitting or a cycle runs.
+- Added and changed in place: "+" memorises the frequency now (the name
+  offered: the last callsign received), "✎" renames, moves, deletes or
+  takes the radio's frequency for the memory chosen.
+- A spot whose frame started before a change of frequency keeps the
+  frequency before (fbbspots, MQTT, CSV).
+
 ## [1.1.0-beta.4] - 2026-12-19
 
 A test version (not published as a Release).
