@@ -24,6 +24,7 @@
           <SolidColorBrush x:Key="AmberLine" Color="#6B5420" />
           <SolidColorBrush x:Key="Classic" Color="#8ADBEC" />
           <SolidColorBrush x:Key="Pi4" Color="#A8D98A" />
+          <SolidColorBrush x:Key="Cw" Color="#D9A8E8" />
           <SolidColorBrush x:Key="TxFg" Color="#FFD9D6" />
           <SolidColorBrush x:Key="TxBg" Color="#3A1616" />
           <SolidColorBrush x:Key="TxLine" Color="#8A2B27" />
@@ -63,6 +64,7 @@
           <SolidColorBrush x:Key="AmberLine" Color="#D8AE58" />
           <SolidColorBrush x:Key="Classic" Color="#08596B" />
           <SolidColorBrush x:Key="Pi4" Color="#3D7A1F" />
+          <SolidColorBrush x:Key="Cw" Color="#6B2A80" />
           <SolidColorBrush x:Key="TxFg" Color="#7E1414" />
           <SolidColorBrush x:Key="TxBg" Color="#FCE2DF" />
           <SolidColorBrush x:Key="TxLine" Color="#DE9A93" />
@@ -216,7 +218,7 @@
       <Setter Property="GridLinesVisibility" Value="Horizontal" />
       <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource GridLine}" />
     </Style>
-    <!-- protocol names (spots, beacon steps): amber TWIST, cyan classic, green PI4 -->
+    <!-- protocol names (spots, beacon steps): amber TWIST, cyan classic, green PI4, mauve CW -->
     <Style Selector="TextBlock.proto">
       <Setter Property="Foreground" Value="{DynamicResource Amber}" />
     </Style>
@@ -225,6 +227,22 @@
     </Style>
     <Style Selector="TextBlock.proto.pi4">
       <Setter Property="Foreground" Value="{DynamicResource Pi4}" />
+    </Style>
+    <!-- the CW band: the characters of CALL LOC being rebuilt -->
+    <Style Selector="TextBlock.cwchar.sure">
+      <Setter Property="Foreground" Value="{DynamicResource Cw}" />
+    </Style>
+    <Style Selector="TextBlock.cwchar.once">
+      <Setter Property="Foreground" Value="{DynamicResource Amber}" />
+    </Style>
+    <Style Selector="TextBlock.cwchar.clash">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorText}" />
+    </Style>
+    <Style Selector="TextBlock.cwchar.none">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="TextBlock.proto.cw">
+      <Setter Property="Foreground" Value="{DynamicResource Cw}" />
     </Style>
     <Style Selector="TextBlock.proto.carrier">
       <Setter Property="Foreground" Value="{DynamicResource TuneFg}" />

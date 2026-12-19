@@ -126,7 +126,9 @@ if (replay is not null)
     {
         var mark = new Twist.App.Controls.WaterfallMark(1620, seen, L.T("réception en cours…"), true, InProgress: true);
         rx.Marks.Add(mark);
-        rx.ReceivingText = L.F("réception en cours · {0:0} Hz · signal manipulé repéré à {1:HH:mm:ss}", 1620, seen);
+        // (three signals at once: a long text, cut before the buttons)
+        rx.ReceivingText = string.Join("   ", new[] { 1620, 1520, 1380 }.Select(f =>
+            L.F("réception en cours · {0:0} Hz · signal manipulé repéré à {1:HH:mm:ss}", f, seen)));
         rx.ReceivingNow = true;
         wf.InvalidateVisual();                    // (a timer does it in the program)
         Again("main-receiving");
@@ -304,9 +306,10 @@ main.SpotsDetached = false;
     var w = new MainWindow { DataContext = main };
     w.Show(); Dispatcher.UIThread.RunJobs();
     var items = w.GetLogicalDescendants().OfType<MenuItem>().Where(m => m.ToggleType == MenuItemToggleType.CheckBox).ToList();
-    if (items.Count != 11) throw new Exception($"menus: {items.Count} check marks, 11 expected");
+    int expected = Twist.App.ViewModels.Engine.HasCw ? 12 : 11;          // (CW: when libcw is there)
+    if (items.Count != expected) throw new Exception($"menus: {items.Count} check marks, {expected} expected");
     string State() => string.Join(",", main.DecodingActive, main.WaterfallOpen, main.JournalOpen, main.WaterfallDetached,
-        main.SpotsDetached, main.JournalDetached, main.SearchClassic, main.SearchTwistS, main.SearchTwistL, main.SearchPi4, main.ShowTech);
+        main.SpotsDetached, main.JournalDetached, main.SearchClassic, main.SearchTwistS, main.SearchTwistL, main.SearchPi4, main.SearchCw, main.ShowTech);
     var start = State();
     foreach (var m in items)
         for (int k = 0; k < 2; k++)                    // on, then off again (or the reverse)
@@ -550,7 +553,7 @@ Shot(new ToolsWindow { DataContext = new ToolsViewModel() }, "tools");
 }
 Shot(new AboutWindow(), "about");
 Shot(new AboutWindow { CreditsOpen = true }, "about-credits");
-Shot(ProfileWindow.New("2 m", (_, _) => null), "profile-new");
+Shot(ProfileWindow.New("2 m", 3, (_, _, _) => null), "profile-new");
 Shot(new KeyRequestWindow(new SettingsViewModel(Demo(), "twist.json", [], [])), "key-request");
 foreach (var (ok, name) in new[] { (true, "key-request-sent"), (false, "key-request-refused") })
 {

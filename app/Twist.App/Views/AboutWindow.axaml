@@ -32,6 +32,7 @@
           <TextBlock Classes="h" Margin="0,0,0,1" Text="TWIST" />
           <TextBlock Text="Protocole TWIST, récepteur et application : F6FBB (Jean-Paul Roubelat), avec Claude (Anthropic), 2026." />
           <TextBlock Text="Décodeur PI4, lecture WAV et I/Q : projet pi4d (F6FBB)." />
+          <TextBlock Text="Décodeur CW des balises (cycles additionnés, syntaxe indicatif + locator) : F6FBB." />
           <TextBlock Text="Essais sur l'air : F1HDI et les premiers opérateurs de balises." />
 
           <TextBlock Classes="h" Text="Protocoles et algorithmes" />

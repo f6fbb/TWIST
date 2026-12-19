@@ -4,6 +4,7 @@ out/
 /twistd
 /operad
 /pi4d
+/cwd
 /twistenc
 /twistlive
 *.o
@@ -27,6 +28,7 @@ firmware/test_twist_encoder
 /libtwist.*
 /libopera.*
 /libpi4.*
+/libcw.*
 # C# build outputs
 bindings/csharp/**/bin/
 bindings/csharp/**/obj/

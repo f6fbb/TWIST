@@ -19,6 +19,7 @@ public sealed partial class SpotViewModel : ObservableObject
     public string ProtoText => Engine.Label(Proto) + (Deep ? " *" : "");
     public bool IsClassic => Proto == TwlProto.Classic;      // colour: TextBlock.proto.classic (App.axaml)
     public bool IsPi4 => Proto == TwlProto.Pi4;              // colour: TextBlock.proto.pi4
+    public bool IsCw => Proto == TwlProto.Cw;                // colour: TextBlock.proto.cw
     public bool Deep { get; init; }
     // (a PI4 locator line: its callsign can be given later, CallGuessed)
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CallText))] private string _call = "";
@@ -90,10 +91,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     // the optional protocols: shown only when their library is installed
     public bool HasClassic => Engine.HasClassic;
     public bool HasPi4 => Engine.HasPi4;
+    public bool HasCw => Engine.HasCw;
     [ObservableProperty] private bool _searchClassic = true;
     [ObservableProperty] private bool _searchTwistS = true;
     [ObservableProperty] private bool _searchTwistL = true;
     [ObservableProperty] private bool _searchPi4;
+    [ObservableProperty] private bool _searchCw;
     [ObservableProperty] private string _centerHz = "1500";
     [ObservableProperty] private string _widthHz = "200";
     [ObservableProperty] private string _radioFrequency = "144,489 000";
@@ -123,6 +126,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _nextTxShown;
     [ObservableProperty] private string _footerSource = "";
     [ObservableProperty] private string _footerZone = "";
+    [ObservableProperty] private string _footerCw = "";          // the CW in progress (Receiver.CwProgressed)
+    // the CW band under the waterfall: what is read live, and CALL LOC
+    // rebuilt from the copies read so far, character by character
+    [ObservableProperty] private string _cwLiveText = "";
+    [ObservableProperty] private string _cwLiveInfo = "";
+    public ObservableCollection<CwChar> CwCall { get; } = new();
+    public bool CwBandShown => SearchCw && HasCw;
 
     // waterfall and journal panels: open or folded; each of the three
     // parts (waterfall, spots, journal) can also be in a window of its own,
@@ -152,6 +162,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         else if (what == "twistS") SearchTwistS = !SearchTwistS;
         else if (what == "twistL") SearchTwistL = !SearchTwistL;
         else if (what == "pi4") SearchPi4 = !SearchPi4;
+        else if (what == "cw") SearchCw = !SearchCw;
         else if (what == "tech") ShowTech = !ShowTech;
     }
 
@@ -272,6 +283,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         _rx.KeepPass = KeepWav;
         _rx.Pi4Seen += (c, t) => Dispatcher.UIThread.Post(() => OnPi4Active(c, t));
         _rx.KeyedSeen += (k, t) => Dispatcher.UIThread.Post(() => OnKeyed(k, t));
+        _rx.CwDecoded += l => Dispatcher.UIThread.Post(() => OnCw(l));
+        _rx.CwProgressed += c => Dispatcher.UIThread.Post(() => OnCwProgress(c));
         ApplySettings();
 
         var fast = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
@@ -401,11 +414,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     partial void OnSearchTwistSChanged(bool value) => ApplySettings();
     partial void OnSearchTwistLChanged(bool value) => ApplySettings();
     partial void OnSearchPi4Changed(bool value) => ApplySettings();
+    partial void OnSearchCwChanged(bool value) { ApplySettings(); OnPropertyChanged(nameof(CwBandShown)); }
     partial void OnCenterHzChanged(string value) => ApplySettings();
     partial void OnWidthHzChanged(string value) => ApplySettings();
     partial void OnRadioFrequencyChanged(string value)
     {
-        Volatile.Write(ref _radioMHz, Num(value) is double m && m > 0 ? m : 0);   // for the decoding thread (WAV names)
+        double old = Volatile.Read(ref _radioMHz), mhz = Num(value) is double m && m > 0 ? m : 0;
+        Volatile.Write(ref _radioMHz, mhz);   // for the decoding thread (WAV names)
+        if (old > 0 && mhz > 0 && Math.Abs(mhz - old) > 1e-7 && !_loading) { _prevMHz = old; _freqChangedUtc = DateTime.UtcNow; }
+        SyncMemorySelection();
+        // another frequency (more than 1 kHz away: not a CAT tweak): the CW
+        // decoder starts afresh, its audio was the beacon before
+        if (old > 0 && mhz > 0 && Math.Abs(mhz - old) > 0.001) _rx?.CwRestart();
         Touch();
     }
     double _radioMHz;
@@ -426,7 +446,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (_loading) return;
         var d = _cfg.Current.Decoding;
-        d.Classic = SearchClassic; d.TwistS = SearchTwistS; d.TwistL = SearchTwistL; d.Pi4 = SearchPi4;
+        d.Classic = SearchClassic; d.TwistS = SearchTwistS; d.TwistL = SearchTwistL; d.Pi4 = SearchPi4; d.Cw = SearchCw;
         if (Num(CenterHz) is double c && c > 100 && c < 5000) d.CenterHz = c;
         if (Num(WidthHz) is double w && w >= 10 && w <= 2000) d.WidthHz = w;
         WfCenter = d.CenterHz;
@@ -447,6 +467,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         s.Tol = d.WidthHz;
         s.SpreadHz = d.SpreadHz;
         _rx.Settings = s;
+        _rx.CwOn = d.Cw && Engine.HasCw;
+        var cs = _rx.CwSettings;
+        cs.FCenter = d.CwCenterHz;
+        cs.Tol = d.CwWidthHz;
+        _rx.CwSettings = cs;
         _rx.KnownCalls = LocatorBook.CallsOnly(_cfg.Station.KnownCalls);   // (without the locators of the list)
         _rx.PeriodSeconds = d.PassSeconds;
         _rx.ChainDelaySeconds = d.ChainDelaySeconds;
@@ -465,6 +490,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         SearchTwistS = p.Decoding.TwistS;
         SearchTwistL = p.Decoding.TwistL;
         SearchPi4 = p.Decoding.Pi4;
+        SearchCw = p.Decoding.Cw;
         CenterHz = p.Decoding.CenterHz.ToString("0.#", Inv);
         WidthHz = p.Decoding.WidthHz.ToString("0.#", Inv);
         WfCenter = p.Decoding.CenterHz;
@@ -472,6 +498,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         Zones(p.Decoding);
         RadioFrequency = FormatMHz(p.Radio.FrequencyMHz);
         Volatile.Write(ref _radioMHz, p.Radio.FrequencyMHz);   // (no change event if the text is the same)
+        LoadMemories();
         _cfg.Profile = _cfg.Current.Name;           // (an unknown name becomes the first profile)
         // the list rebuilt only if the names changed: emptied, the combo box
         // lost its selection and showed nothing (testers, 0.18)
@@ -643,10 +670,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     void UpdateFooter()
     {
-        if (_rx is null) { FooterZone = ""; FooterSource = L.T("pas de décodage"); FooterCsv = ""; return; }
+        if (_rx is null) { FooterZone = ""; FooterSource = L.T("pas de décodage"); FooterCsv = ""; FooterCw = ""; return; }
+        if (!_rx.CwOn) FooterCw = "";
+        else if (FooterCw == "") FooterCw = L.T("CW : en attente d'audio");
         var s = _rx.Settings;
         FooterZone = $"Zone {s.FCenter - s.Tol:0} – {s.FCenter + s.Tol:0} Hz"
-                     + (s.Protocols.HasFlag(TwlProto.Pi4) ? $" · PI4 {s.Pi4FCenter - s.Pi4Tol:0} – {s.Pi4FCenter + s.Pi4Tol:0} Hz" : "");
+                     + (s.Protocols.HasFlag(TwlProto.Pi4) ? $" · PI4 {s.Pi4FCenter - s.Pi4Tol:0} – {s.Pi4FCenter + s.Pi4Tol:0} Hz" : "")
+                     + (_rx.CwOn ? $" · CW {_rx.CwSettings.FCenter - _rx.CwSettings.Tol:0} – {_rx.CwSettings.FCenter + _rx.CwSettings.Tol:0} Hz"
+                                   + (Math.Abs(s.FCenter - _rx.CwSettings.FCenter) > _rx.CwSettings.Tol ? L.T(" et zone OOK") : "") : "");
         FooterSource = _rx.Running ? L.F("Réception : {0} · passe toutes les {1:0.#} s", _rx.SourceName, _rx.PeriodSeconds) : L.T("Réception arrêtée");
         FooterCsv = _cfg.Reports.CsvLog ? L.F("Journal CSV : {0}", _csv.PathFor(DateTime.UtcNow)) : L.T("Journal CSV : arrêté (Réglages › Rapports)");
     }
@@ -701,7 +732,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             w.vm.LocTip = Pi4Tip(loc, c.Call, after: true);
             var done = w.s with { Call = c.Call.ToLowerInvariant() };
             _book.Heard(c.Call, w.s.Loc);
-            PublishSpot(done, Num(RadioFrequency) is double fmhz && fmhz > 0 ? fmhz + done.FreqHz / 1e6 : null);
+            PublishSpot(done, RfMHz(done.StartUtc, done.FreqHz));
             WriteCsv(done);
             Log(L.F("PI4 /{0} : indicatif {1} (trame suivante)", loc, c.Call));
         }
@@ -783,7 +814,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         if (doubt is null && s.Call != "")
         {
-            PublishSpot(shown, Num(RadioFrequency) is double fmhz && fmhz > 0 ? fmhz + s.FreqHz / 1e6 : null);
+            PublishSpot(shown, RfMHz(s.StartUtc, s.FreqHz));
             // the chime, for spots received live only (not a file replayed)
             if (_cfg.Interface.SpotSound && SelectedSource is { IsFile: false, Path: null }) Services.Chime.Play();
         }
@@ -805,7 +836,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var da = s.Loc != "" && Locator != "" ? Maidenhead.DistanceAzimuth(Locator, s.Loc) : null;
         try
         {
-            double? rf = Num(RadioFrequency) is double mhz && mhz > 0 ? mhz + s.FreqHz / 1e6 : null;
+            double? rf = RfMHz(s.StartUtc, s.FreqHz);
             _csv.Append(s with { StartUtc = NearestSecond(s.StartUtc) }, Engine.Label(s.Proto), rf, da?.km, da?.az, _rx?.SourceName ?? "", doubt);
             _csvFailed = false;
         }
@@ -817,9 +848,63 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
     bool _csvFailed;
 
-    // duration of a frame (s): chips for the OOK frames, 146 symbols of 1/6 s for PI4
+    // duration of a frame (s): chips for the OOK frames, 146 symbols of 1/6 s
+    // for PI4; CW: its spot is dated at the start of the message's last copy
     public static double FrameSeconds(TwlProto p) =>
-        p == TwlProto.Pi4 ? 146.0 / 6.0 : LibTwist.FrameChips(p) * LibTwist.ChipSeconds();
+        p == TwlProto.Pi4 ? 146.0 / 6.0 : p == TwlProto.Cw ? 0 : LibTwist.FrameChips(p) * LibTwist.ChipSeconds();
+
+    // The texts of a CW decode (Services/Receiver): the other words of each
+    // cycle (telemetry), sure, once each, in the journal; the beacon's
+    // CALL LOC itself comes as a spot when sure. Not sure yet: what the
+    // decoder reads, with the technical information shown.
+    // the status bar: the CW decoder accumulates minutes of audio before
+    // it reads anything - what it holds, its next decode, what it reads
+    void OnCwProgress(CwProgress c)
+    {
+        if (_rx is null || !_rx.CwOn) { FooterCw = ""; CwLiveText = ""; CwLiveInfo = ""; CwCall.Clear(); return; }
+        ShowCwLive(c.Live);
+        string held = L.F("{0:0.0} min d'audio", c.HeldSeconds / 60);
+        string next = L.F("décodage dans {0:0} s", Math.Ceiling(c.NextInSeconds));
+        FooterCw = c.Reading == ""
+            ? L.F("CW : {0} · {1}", held, next)
+            : c.Sure ? L.F("CW : {0} (sûr, {1:HH:mm}) · {2} · {3}", c.Reading, c.ReadUtc, held, next)
+                     : L.F("CW : lecture {0} (incertain) · {1} · {2}", c.Reading, held, next);
+    }
+
+    // the live line: the end of the text read (a carrier: ▬), and the
+    // characters of CALL LOC with what each is worth (CwChar.Mark)
+    void ShowCwLive(CwLive? live)
+    {
+        if (live is not CwLive l || l.Freq <= 0)
+        {
+            CwLiveText = L.T("rien de lisible pour l'instant"); CwLiveInfo = ""; CwCall.Clear();
+            return;
+        }
+        var t = (l.Text ?? "").Replace("=", "▬").TrimEnd();
+        CwLiveText = t.Length > 90 ? "…" + t[^90..] : t;
+        string call = l.Call ?? "", marks = l.Marks ?? "";
+        CwCall.Clear();
+        for (int i = 0; i < call.Length; i++)
+            CwCall.Add(new CwChar(call[i] == '?' ? "·" : call[i].ToString(), i < marks.Length ? marks[i] : '0'));
+        CwLiveInfo = call == "" ? L.F("{0:0} Hz", l.Freq)
+                   : L.F("{0:0} Hz · {1} copies{2}", l.Freq, l.Copies, l.Sure != 0 ? L.T(" · sûr") : "");
+    }
+
+    void OnCw(List<(DateTime start, CwText text)> list)
+    {
+        string? call = null;
+        foreach (var (start, t) in list)
+        {
+            if (t.Kind == 0)
+            {
+                call = t.Ok != 0 ? t.Text.Split(' ')[0] : null;
+                if (t.Ok == 0 && _cfg.Interface.ShowTech)
+                    Log(L.F("CW : lecture en cours {0} ({1:0} wpm, {2:0} dB, {3:0} Hz)", t.Text, t.Wpm, t.Snr, t.Freq));
+                continue;
+            }
+            Log(L.F("CW {0} {1:HH:mm:ss} : {2}", call ?? "?", NearestSecond(start), t.Text));
+        }
+    }
 
     // start times are shown to the nearest second: a frame sent on the
     // second and decoded 30 ms early reads :00, not :59 of the minute before
@@ -1043,4 +1128,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         Pi4Expire(DateTime.UtcNow, all: true);
         _rx?.Dispose();
     }
+}
+
+// a character of the CALL LOC being rebuilt: Mark '2' sure, '1' read once,
+// '0' never read, 'x' read differently, ' ' between the words
+public sealed record CwChar(string Text, char Mark)
+{
+    public bool Sure => Mark == '2';
+    public bool Once => Mark == '1';
+    public bool Clash => Mark == 'x';
+    public bool None => Mark == '0' || Mark == ' ';
 }

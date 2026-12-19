@@ -177,6 +177,7 @@
             <CheckBox IsChecked="{Binding SearchTwistS}">TWIST S</CheckBox>
             <CheckBox IsChecked="{Binding SearchTwistL}">TWIST L</CheckBox>
             <CheckBox IsVisible="{Binding HasPi4}" IsChecked="{Binding SearchPi4}">PI4</CheckBox>
+            <CheckBox IsVisible="{Binding HasCw}" IsChecked="{Binding SearchCw}">CW (balises)</CheckBox>
           </StackPanel>
           <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
             <StackPanel Classes="field"><TextBlock Text="Centre (Hz)" /><TextBox Classes="mono" Text="{Binding CenterHz}" /></StackPanel>
@@ -190,6 +191,14 @@
             </Grid>
             <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12"
                        Text="PI4 (OZ2M) : 4 tons espacés de 234 Hz, émis à la seconde 0 de la minute ; sa zone est la sienne (porteuse au sens OZ2M, d'habitude 800 Hz). Une balise qui alterne indicatif et « /locator » : le locator est rattaché à l'indicatif reçu juste avant sur la même fréquence." />
+          </StackPanel>
+          <StackPanel Spacing="6" IsVisible="{Binding HasCw}">
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
+              <StackPanel Classes="field"><TextBlock Text="CW : tonalité (Hz)" /><TextBox Classes="mono" Text="{Binding CwCenterHz}" IsEnabled="{Binding SearchCw}" /></StackPanel>
+              <StackPanel Classes="field" Grid.Column="1"><TextBlock Text="CW : largeur ± (Hz)" /><TextBox Classes="mono" Text="{Binding CwWidthHz}" IsEnabled="{Binding SearchCw}" /></StackPanel>
+            </Grid>
+            <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12"
+                       Text="CW des balises qui émettent un message répété, avec ou sans porteuse longue (« tune »). Un signal bien audible est lu comme à l'oreille, copie par copie : l'indicatif et le locator sont reconstruits à partir de toutes les copies lues, et donnés quand chaque caractère a été lu deux fois à l'identique (ou une fois sans aucun doute). Un signal faible : les copies de plusieurs cycles sont additionnées (balises avec porteuse longue, quelques minutes d'audio). Tonalité : celle du CW d'une balise FSK (800 Hz d'habitude) ; une balise OOK manipule son CW sur sa porteuse, là où sont ses trames : la zone OOK (Centre ± Largeur) est cherchée aussi. Le bandeau CW, au-dessus des spots, montre ce qui est lu et la reconstruction ; la télémétrie va dans le journal." />
           </StackPanel>
           <StackPanel Classes="field">
             <TextBlock Text="Étalement (Hz) — 0 pour une porteuse propre" />

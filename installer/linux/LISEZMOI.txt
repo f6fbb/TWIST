@@ -25,7 +25,8 @@ Désinstaller : ./install.sh --uninstall (avec sudo si installé ainsi).
 Sans installer : ./twist-console depuis ce dossier.
 
 Les décodeurs en ligne de commande (fichiers WAV) sont dans outils/ :
-twistd (TWIST), operad (OPERA), pi4d (PI4) ; -h donne leurs options.
+twistd (TWIST), operad (OPERA), pi4d (PI4), cwd (CW des balises) ;
+-h donne leurs options.
 
 Guide de l'utilisateur : TWIST-Console-Guide-utilisateur.pdf.
 Sources, questions : https://github.com/f6fbb/TWIST
@@ -57,7 +58,7 @@ Uninstall: ./install.sh --uninstall (with sudo if installed so).
 Without installing: ./twist-console from this folder.
 
 The command-line decoders (WAV files) are in outils/: twistd (TWIST),
-operad (OPERA), pi4d (PI4); -h lists their options.
+operad (OPERA), pi4d (PI4), cwd (CW of beacons); -h lists their options.
 
 User's guide (French): TWIST-Console-Guide-utilisateur.pdf.
 Sources, questions: https://github.com/f6fbb/TWIST

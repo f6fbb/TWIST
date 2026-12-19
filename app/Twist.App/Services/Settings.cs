@@ -99,6 +99,9 @@ public sealed class Settings
             p.Audio ??= new(); p.Radio ??= new(); p.Decoding ??= new(); p.Beacon ??= new();
             p.Beacon.Steps ??= new();
             p.Beacon.Steps.RemoveAll(x => x is null);
+            p.Memories ??= new();
+            p.Memories.RemoveAll(m => m is null || !(m.FrequencyMHz > 0));
+            foreach (var m in p.Memories) m.Name ??= "";
             p.Name ??= "Station";
         }
         if (Profiles.Count == 0) Profiles.Add(new());
@@ -127,6 +130,15 @@ public sealed class ProfileSettings
     public RadioSettings Radio { get; set; } = new();
     public DecodingSettings Decoding { get; set; } = new();
     public BeaconSettings Beacon { get; set; } = new();
+    // the stations of this profile: a name and the dial frequency, sent to
+    // the radio (CAT) when chosen in the title bar
+    public List<MemorySettings> Memories { get; set; } = new();
+}
+
+public sealed class MemorySettings
+{
+    public string Name { get; set; } = "";
+    public double FrequencyMHz { get; set; }              // dial frequency, USB
 }
 
 public sealed class AudioSettings
@@ -167,6 +179,11 @@ public sealed class DecodingSettings
     public bool Pi4 { get; set; }
     public double Pi4CenterHz { get; set; } = 800;
     public double Pi4WidthHz { get; set; } = 150;
+    // the CW of beacons (libcw): off by default, its own zone (the tone of
+    // the CW: 800 Hz for an FSK beacon, its carrier's for an OOK one)
+    public bool Cw { get; set; }
+    public double CwCenterHz { get; set; } = 800;
+    public double CwWidthHz { get; set; } = 300;
     public double CenterHz { get; set; } = 1500;
     public double WidthHz { get; set; } = 200;            // ± around the centre
     public double SpreadHz { get; set; }                  // 0: clean carrier

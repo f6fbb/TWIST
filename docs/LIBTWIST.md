@@ -1,10 +1,10 @@
 # The libraries of TWIST Console
 
-The engine of TWIST Console is four shared libraries: one with no
-protocol, and one per protocol. **The three protocol libraries do not
+The engine of TWIST Console is five shared libraries: one with no
+protocol, and one per protocol. **The protocol libraries do not
 know each other**: each holds its own code and the common signal
 processing compiled in, and none needs another (`make test` checks
-their dynamic sections). OPERA and PI4 can therefore be left out at
+their dynamic sections). OPERA, PI4 and CW can therefore be left out at
 installation; the application then simply does without them.
 
 | Library | Header | Prefix | Content |
@@ -13,6 +13,7 @@ installation; the application then simply does without them.
 | `libtwist` | [`core/libtwist.h`](../core/libtwist.h) | `twt_` | TWIST S and TWIST L: decoder, encoder |
 | `libopera` | [`core/twcl.h`](../core/twcl.h) | `twcl_` | the classic OPERA frame: decoder with the deep search for known callsigns, encoder |
 | `libpi4` | [`core/libpi4.h`](../core/libpi4.h) | `pi4l_` | PI4: decoder, encoder |
+| `libcw` | [`core/libcw.h`](../core/libcw.h) | `cwl_` | the CW of beacons: decoder ([below](#libcw-the-cw-of-beacons)) |
 
 Their common types are in [`core/twltypes.h`](../core/twltypes.h): one
 settings structure, one spot structure, one transmit step structure for
@@ -23,7 +24,7 @@ its library.
 
 | Platform | Files | Built by |
 |---|---|---|
-| Windows (MSYS2 UCRT64) | `libtwcore.dll`, `libtwist.dll`, `libopera.dll`, `libpi4.dll` | `make CC=gcc` |
+| Windows (MSYS2 UCRT64) | `libtwcore.dll`, `libtwist.dll`, `libopera.dll`, `libpi4.dll`, `libcw.dll` | `make CC=gcc` |
 | Windows (Visual Studio) | the same | CMake |
 | Linux | `libtwcore.so`... | `make` or CMake |
 | macOS | `libtwcore.dylib`... | `make` or CMake |
@@ -307,6 +308,108 @@ twistlive -s twl,carrier:10,pause:5,classic -C F6FBB -L JN12AX -o 5
 A spot is printed once, as soon as its frame is decoded:
 `2026-10-28 13:42:17.3  -17  1520.1  TWIST L : F1HDI JN18CS` (UTC start,
 SNR, audio frequency, protocol, callsign, locator).
+
+## libcw: the CW of beacons
+
+For beacons that send a CW message, repeated, and a long carrier
+("tune", 3 s or more) in each cycle: the TWIST-Keyer and FbBalise do,
+alone or with TWIST, OPERA, PI4 frames, the CW on its own tone (FSK
+beacon, 800 Hz usually) or on the carrier's (OOK beacon). Nothing else
+is assumed of the order or of the lengths.
+
+It works differently from the frame decoders: a CW message is read
+over more than a pass (a strong signal: its copies one by one; a weak
+one: several cycles added up, a few minutes of audio). It keeps the
+audio itself: the caller gives it the new samples as they come
+(`cwl_push`, any rate: decimated to about 8 kHz above 12 kHz; 10
+minutes kept by default, 20 MB), and asks for a decode often
+(`cwl_decode`, every 10 s in TWIST Console: the fast reading each time,
+the deep decoding every 30 s of new audio). Its SNR: dB in 2500 Hz, the
+carrier-on power minus 3 dB - the convention of the OOK frames (average
+power over a frame, as the official OPERA software), so that one
+transmitter shows the same SNR in CW and in its frames. Its
+settings are its own (`cwl_settings_t`: the tone of the CW, the width
+of its search, the minutes kept): `twl_settings_t` is unchanged.
+
+The decoder ([`core/cwdec.c`](../core/cwdec.c)) reads in two ways.
+
+**The fast reading** (`cw_fast`, as the ear does), for a signal heard
+well (8 dB and more over the noise in the Morse's band), over the last
+2 minutes, from 10 s of audio: the envelope cut half way between the
+noise and the level around (followed through fading); runs on and off
+classed by length against the unit (a dot and its gap: 2 units, whatever
+the keyer's weighting); a long "on" is a carrier. No carriers needed, no
+grid. Accepted: the same CALL LOC read whole twice, or once without a
+doubt (each element and gap well inside its class, measured on the copy
+itself; steady level, 15 dB over the noise) with nothing else read.
+The copies of each pass are kept (their readings, '?' where a letter was
+not read), and CALL LOC is rebuilt from all of them, character by
+character: each character sure once read the same twice with nothing
+against (a clean copy counts twice). `cwl_live` gives what was read and
+the rebuilding, for display (the CW band of TWIST Console, `cwd -L`).
+
+**The deep decoding** (`cw_analyse`), for weak signals, from 60 s and
+then every 30 s of new audio; the fast reading's CALL LOC goes first,
+and when the two disagree neither is given:
+
+
+1. the tone: the strongest line of the averaged spectrum in the zone;
+2. the carriers: runs of steady energy of 3 s or more, their edges to
+   10 ms; their end is the origin of times of the CW after, their level
+   the reference of that cycle (fading weighs each cycle by itself);
+3. the unit (1200/wpm ms): the rhythm of the dots (a line at 1/(2u) in
+   the energy), refined by tracking the phase of the grid of units, then
+   checked by decoding (within 8 %, the unit that explains the cycles
+   best); the carriers are then checked unit by unit (a dense CW message
+   passes for a carrier at the scale of seconds); the keyer's style is
+   measured too: exact timing (3 units between letters, 7 between words),
+   or letters spaced more (4, 5 units: then allowed, and the templates
+   built with the spacing seen);
+4. each unit integrated coherently and turned into a log-likelihood
+   ratio on/off - on strong signals with the level followed along the
+   cycle (in a fade, QSB, a unit is "unknown", not "off": one faded copy
+   no longer outweighs the good ones); then a check that it is Morse at all: each cycle's own
+   decode must explain its units but for what noise gives at the
+   carrier's level - a digital OOK frame (TWIST, OPERA: chips of 0.128 s,
+   ON for 1 or 2 chips, where a Morse ON lasts 1 or 3 units) read as
+   Morse contradicts many strong units: nothing is decoded then (OPERA
+   F5ZAL off the air, beacon of carriers and OPERA frames);
+5. the copies of the message added up - within a cycle and from cycle to
+   cycle - at the period of the message (sums of log-likelihoods: the
+   optimal combining);
+6. decoding by dynamic programming over the Morse codes, constrained by
+   the syntax of a beacon, `[words] CALL LOC [words]`, with for each
+   character its margin over the best text that puts something else
+   there; the result is checked against each cycle left out in turn;
+7. word by word: CALL LOC is searched in every copy (matched filter) and
+   the copies added up again; this confirms the text of step 6 (a wrong
+   period can give a wrong text, the same from cycle to cycle, that its
+   copies do not give back; the same text sure at the period but doubtful
+   from the copies is refused), and the other words - telemetry, which
+   changes from one cycle to the next - are decoded from their own cycle
+   only;
+8. cycle by cycle: each cycle decoded alone; the same CALL LOC, every
+   character sure, in two cycles or more is accepted (two independent
+   decodes do not agree by chance) - good signals from keyers whose
+   timing is not exact (dashes of 2.7 units, letters 3.8 units apart),
+   whose copies do not add up well. Words before CALL ("VVV", "DE") are
+   allowed.
+
+A spot (`TWL_PROTO_CW`) is given only when every character is sure and
+the cycles agree. In simulations (TWIST-Keyer, 864 files, noise-only
+cycles, about 4000 growing windows decoded as the application does): no
+wrong CALL LOC accepted, no wrong telemetry value. CALL LOC right and
+accepted, 15 wpm: 8 cycles 100 % at -16 dB (2500 Hz), 66 % at -18 dB;
+4 cycles 100 % at -14 dB; 2 cycles 91 % at -14 dB; 20 wpm about 2 dB
+less. A classic CW decoder on one cycle needs about -10 dB. Off the air:
+F1ZSA (144.476 MHz, VVV F1ZSA IN95VO, a keyer with letters 4 units apart
+and words 11), decoded. `cwl_texts` gives, for
+display, CALL LOC even when not sure (doubtful characters in lower
+case), and the other words of each cycle.
+
+`cwd` (`cli/cwd.c`) is the command-line tool over it, and
+`tests/gen_cw` the simulator of the tests (the TWIST-Keyer's timing and
+default script, telemetry, fading, drift, CW on the carrier's tone).
 
 ## Threads
 

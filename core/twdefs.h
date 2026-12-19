@@ -15,7 +15,7 @@
 #endif
 
 /* TWIST version - see CHANGELOG.md. */
-#define TW_VERSION    "1.0.0"        /* TWIST Console: the same as app/Twist.App/Twist.App.csproj */
+#define TW_VERSION    "1.1.0-beta.12"        /* TWIST Console: the same as app/Twist.App/Twist.App.csproj */
 #define TW_BUILD_INFO "F6FBB 2026"
 
 /* Largest frame handled by the receiver (TWIST long frame: 160 coded

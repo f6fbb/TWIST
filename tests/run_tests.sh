@@ -112,8 +112,8 @@ printf '%s\n' "$out" | grep -E "^(PASS|FAIL|      )" | sed 's/^PASS  /PASS  libs
 [ $rc -eq 0 ] || fail=1
 # each protocol library depends on no other (Linux: its dynamic section)
 if command -v readelf >/dev/null 2>&1 && [ -f libtwist.so ]; then
-    if readelf -d libtwist.so libopera.so libpi4.so | grep NEEDED | grep -q -E "libtwcore|libtwist|libopera|libpi4"; then
-        bad "libraries: a protocol library needs another"; readelf -d libtwist.so libopera.so libpi4.so | grep NEEDED | sed 's/^/      /'
+    if readelf -d libtwist.so libopera.so libpi4.so libcw.so | grep NEEDED | grep -q -E "libtwcore|libtwist|libopera|libpi4|libcw"; then
+        bad "libraries: a protocol library needs another"; readelf -d libtwist.so libopera.so libpi4.so libcw.so | grep NEEDED | sed 's/^/      /'
     else ok "libraries: each protocol library stands alone"; fi
 fi
 
@@ -141,6 +141,67 @@ expect "twistlive: TWIST S"       "$out" "12:00:34.1 .* TWIST S : F6FBB"
 expect "twistlive: TWIST L"       "$out" "12:01:06.7 .* TWIST L : F1HDI JN18CS"
 n=$(printf '%s\n' "$out" | grep -c " : ")
 [ "$n" -eq 3 ] && ok "twistlive: each frame once" || bad "twistlive: $n spots instead of 3"
+
+# 14. CW beacons (cwd, libcw), on simulated TWIST-Keyer cycles: the
+#     message added up over the cycles, nothing reported without a CW
+./tests/gen_cw -s -16 -n 9 -S 2 "$T/tw_cw1.wav" 2>/dev/null
+out=$(./cwd -T 120000 "$T/tw_cw1.wav" 2>&1)
+expect "cwd: -16 dB, 8 cycles" "$out" "800 CW  : F5ZZO JN03XX$"
+./tests/gen_cw -s -14 -a 99 -n 9 -S 3 "$T/tw_cw2.wav" 2>/dev/null
+out=$(./cwd -T 120000 "$T/tw_cw2.wav" 2>&1)
+if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: carriers without CW, nothing"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: carriers without CW, nothing"; fi
+./tests/gen_cw -s -10 -m "{CALL} {LOC} {V}" -n 5 -S 1 -r 48000 "$T/tw_cw3.wav" 2>/dev/null
+out=$(./cwd -T 120000 "$T/tw_cw3.wav" 2>&1)
+expect "cwd: telemetry, 48 kHz (CALL LOC)" "$out" "CW  : F5ZZO JN03XX$"
+expect "cwd: telemetry, 48 kHz (cycle 2)"  "$out" "CW+ : 11.7V$"
+./tests/gen_cw -s -14 -T -f 1500 -F 1500 -n 9 -S 2 "$T/tw_cw4.wav" 2>/dev/null
+out=$(./cwd -f 1500 -T 120000 "$T/tw_cw4.wav" 2>&1)
+expect "cwd: OOK beacon, CW and TWIST on one tone" "$out" "1500 CW  : F5ZZO JN03XX$"
+out=$(./twistd -T 120000 "$T/tw_cw4.wav" 2>&1)
+expect "twistd: the TWIST frames of that beacon"   "$out" "TWIST L : F5ZZO JN03XX"
+# a beacon of carriers and TWIST frames only, strong: its frames are not
+# Morse (chips of 0.128 s, ON for 1 or 2 chips), nothing from cwd
+./tests/gen_cw -s 6 -T -a 99 -f 1500 -F 1500 -n 9 -S 1 "$T/tw_cw5.wav" 2>/dev/null
+out=$(./cwd -f 1500 -a -T 120000 "$T/tw_cw5.wav" 2>&1)
+if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: digital frames are not CW"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: digital frames are not CW"; fi
+# off the air (144.476 MHz, 2026-12-18): F1ZSA's CW (a keyer not exactly
+# timed: letters 4 units apart, "VVV" first), OPERA F5ZAL between carriers
+# (not CW), a carrier alone (nothing)
+out=$(./cwd -T 120000 tests/real/cw_f1zsa.wav 2>&1)
+expect "cwd: real recording F1ZSA" "$out" " 802 CW  : F1ZSA IN95VO$"
+expect "cwd: F1ZSA, its SNR (carrier-on - 3 dB, 2500 Hz)" "$out" "^120000  1[01] "
+# (F5ZAL sends its CW too, at 10 wpm after each OPERA frame: read by the
+# fast reading; the OPERA frame itself is never read as a callsign)
+out=$(./cwd -f 800 -a -T 120000 tests/real/opera_f5zal.wav 2>&1)
+expect "cwd: real F5ZAL, its CW between OPERA frames" "$out" " 774 CW  : F5ZAL JN12LL$"
+if printf '%s\n' "$out" | grep " CW  : " | grep -qv "F5ZAL JN12LL"; then bad "cwd: real F5ZAL, no other call"; else ok "cwd: real F5ZAL, no other call"; fi
+out=$(./operad -f 800 -T 120000 tests/real/opera_f5zal.wav 2>&1)
+expect "operad: real recording F5ZAL" "$out" "OPERA 05 : F5ZAL"
+# F1ZSA again (144.4865 MHz, 2026-12-19, two recordings joined, 173 s), at 1502 Hz with fast QSB:
+# elements gone for a second or two - read "F1ZSA EN95VO", "N1ZSA" before
+# the level was followed along. Only the right text, or nothing
+out=$(./cwd -f 1500 -t 200 -a -T 120000 tests/real/cw_f1zsa_qsb.wav 2>&1)
+expect "cwd: real recording F1ZSA with QSB" "$out" " 1502 CW  : F1ZSA IN95VO$"
+if printf '%s\n' "$out" | grep " CW  : " | grep -qv "F1ZSA IN95VO"; then bad "cwd: F1ZSA with QSB, no other call"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: F1ZSA with QSB, no other call"; fi
+# F1ZXK (144.4865 MHz, 2026-12-19): short carriers (5 s) in a long
+# cycle, weak - its keyed CW was taken as part of the carriers
+out=$(./cwd -T 120000 tests/real/cw_f1zxk.wav 2>&1)
+expect "cwd: real recording F1ZXK (short carriers)" "$out" " 804 CW  : F1ZXK JN18AS$"
+# F5ZVJ (144.4494 MHz, 2026-12-19): FSK, its carrier ("tune") between the
+# callsign and the locator: "VVV BEACON F5ZVJ <tune> JN24GB PONT DU GARD 30"
+out=$(./cwd -T 120000 tests/real/cw_f5zvj.wav 2>&1)
+expect "cwd: real recording F5ZVJ (a carrier between CALL and LOC)" "$out" " 784 CW  : F5ZVJ JN24GB$"
+# F5ZZO (144.491 MHz, 2026-12-19), weak (-9 dB), dots and dashes short:
+# "F5ZZO JN12AX" was given sure as "F5ZZO ON12AX" (the J's dot lost);
+# now nothing sure - and never another callsign or locator
+out=$(./cwd -T 120000 tests/real/cw_f5zzo_weak.wav 2>&1)
+if printf '%s\n' "$out" | grep " CW  : " | grep -qv "F5ZZO JN12AX"; then bad "cwd: weak F5ZZO, nothing wrong"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: weak F5ZZO, nothing wrong"; fi
+# F1ZSA again (144.4144 MHz, 2026-12-19), 1502 Hz, 120 s: read alone in
+# two cycles, sure - given at once (not after another decode, 30 s later)
+out=$(./cwd -f 1500 -t 200 -T 120000 tests/real/cw_f1zsa_1502.wav 2>&1)
+expect "cwd: real recording F1ZSA, 120 s, sure from its cycles" "$out" " 1502 CW  : F1ZSA IN95VO$"
+out=$(./cwd -a -T 120000 tests/real/carrier_772.wav 2>&1)
+if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: a carrier alone, nothing"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: a carrier alone, nothing"; fi
 
 [ $fail -eq 0 ] && echo "ALL TESTS PASSED" || echo "SOME TESTS FAILED"
 exit $fail

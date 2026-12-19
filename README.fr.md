@@ -39,7 +39,7 @@ quoi l'installer :
 | **Linux** Debian, Ubuntu, Mint… (x86-64 ; Ubuntu 22.04, Debian 12 ou plus récent) | `TWIST-Console-<version>-linux-amd64.deb` : `sudo apt install ./TWIST-Console-<version>-linux-amd64.deb` l'installe avec ce qu'il demande (FFTW, PortAudio ; Hamlib recommandé) ; entrée de menu et commande `twist-console` ; `sudo apt remove twist-console` le désinstalle. |
 | **Linux**, autres distributions (x86-64) | `TWIST-Console-<version>-linux-x64.tar.gz` : l'extraire, puis `./install.sh` (entrée de menu et commande `twist-console`, sans droits root) ; il indique les paquets système manquants et comment les installer. Ou compilé depuis les sources, voir [Compilation](#compilation). |
 
-Les décodeurs `twistd`, `operad` et `pi4d` sont fournis avec
+Les décodeurs `twistd`, `operad`, `pi4d` et `cwd` sont fournis avec
 l'installation Windows et les paquets Linux (dossier `outils`), et
 compilés par `make` sous Linux et macOS. L'installation Windows est signée (*Open Source
 Developer Jean-Paul Roubelat*, Certum) ; l'application macOS ne l'est
@@ -57,13 +57,13 @@ TWIST, OPERA, PI4, CW, porteuse). Son guide de l'utilisateur est
 [`docs/TWIST-Console-Guide-utilisateur.pdf`](docs/TWIST-Console-Guide-utilisateur.pdf) ;
 les sources sont dans [`app/`](app/README.md).
 
-À l'installation, OPERA et PI4 sont deux composants, cochés par
+À l'installation, OPERA, PI4 et CW sont trois composants, cochés par
 défaut ; TWIST est toujours installé ; l'application ne montre que les
 protocoles dont la bibliothèque est là.
 
 ## Bibliothèques et décodeurs
 
-Le moteur est fait de quatre bibliothèques en C, les trois protocoles
+Le moteur est fait de cinq bibliothèques en C, les protocoles
 indépendants les uns des autres ([`docs/LIBTWIST.md`](docs/LIBTWIST.md)) :
 
 | Bibliothèque | En-tête | Contenu |
@@ -72,14 +72,16 @@ indépendants les uns des autres ([`docs/LIBTWIST.md`](docs/LIBTWIST.md)) :
 | `libtwist` | `core/libtwist.h` | TWIST S et TWIST L : décodeur et codeur |
 | `libopera` | `core/twcl.h` | la trame OPERA classique : décodeur (avec la recherche approfondie des indicatifs connus) et codeur |
 | `libpi4` | `core/libpi4.h` | PI4 : décodeur et codeur |
+| `libcw` | `core/libcw.h` | le CW des balises qui émettent aussi une porteuse longue à chaque cycle (TWIST-Keyer, FbBalise) : décodeur, les copies additionnées sur les cycles |
 
-et trois décodeurs en ligne de commande, un par protocole, qui lisent
-un fichier WAV (audio BLU ou I/Q) :
+et quatre décodeurs en ligne de commande, un par protocole, qui lisent
+un fichier WAV (audio BLU ou I/Q ; `cwd` : audio BLU) :
 
 ```
 twistd  [options] fichier.wav     TWIST S, TWIST L
 operad  [options] fichier.wav     OPERA (trame classique)
 pi4d    [options] fichier.wav     PI4
+cwd     [options] fichier.wav     CW des balises (plusieurs minutes : les cycles sont additionnés)
 ```
 
 ```
@@ -90,6 +92,9 @@ $ operad -T 120000 balise.wav
 120000 -21  1.5 1520 OPERA 05 : F5ZZO
 $ pi4d -T 120000 pi4.wav
 120000 -11  1.4  798 : F5ZZO
+$ cwd -T 120000 keyer.wav
+120000 -17  78.4  800 CW+ : 11.7V
+120000 -17 502.5  800 CW  : F5ZZO JN03XX
 ```
 
 `-h` donne les options de chacun. Chaque décodeur a sa propre version, changée seulement quand il change (`-V` ; `-v` affiche aussi la version de TWIST Console qui l'accompagne). Détails :
@@ -100,7 +105,7 @@ $ pi4d -T 120000 pi4.wav
 | Chemin | Contenu |
 |---|---|
 | `core/` | le moteur (C, FFTW3) : traitement du signal commun, les trois protocoles, l'API des bibliothèques |
-| `cli/` | `twistd` et `operad` (une seule source), `pi4d`, `twistenc` (éléments ou symboles d'une trame, `-w` en audio), `twistlive` (décodage continu et émission en ligne de commande) |
+| `cli/` | `twistd` et `operad` (une seule source), `pi4d`, `cwd`, `twistenc` (éléments ou symboles d'une trame, `-w` en audio), `twistlive` (décodage continu et émission en ligne de commande) |
 | `bindings/csharp/` | déclarations C# des bibliothèques, et une démonstration en console |
 | `app/` | TWIST Console (C# .NET 8 + Avalonia), voir [`app/README.md`](app/README.md) |
 | `installer/` | installation Windows (Inno Setup) et macOS |
@@ -115,7 +120,7 @@ Linux :
 
 ```
 sudo apt install build-essential libfftw3-dev portaudio19-dev pkg-config
-make                 # twistd, operad, pi4d, twistenc, twistlive + les quatre bibliothèques
+make                 # twistd, operad, pi4d, cwd, twistenc, twistlive + les cinq bibliothèques
 make test            # tests automatiques
 sudo make install    # /usr/local/bin, lib, include
 
