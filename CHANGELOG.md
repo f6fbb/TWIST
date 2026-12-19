@@ -10,6 +10,15 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.11] - 2026-12-19
+
+A test version (not published as a Release).
+
+### Interface
+- The spots header: signals being received (several at once: a long
+  text) covered the buttons "Ouvrir le journal CSV" and "Vider la
+  liste"; the text is now cut before them.
+
 ## [1.1.0-beta.10] - 2026-12-19
 
 A test version (not published as a Release).

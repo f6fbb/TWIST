@@ -126,7 +126,9 @@ if (replay is not null)
     {
         var mark = new Twist.App.Controls.WaterfallMark(1620, seen, L.T("réception en cours…"), true, InProgress: true);
         rx.Marks.Add(mark);
-        rx.ReceivingText = L.F("réception en cours · {0:0} Hz · signal manipulé repéré à {1:HH:mm:ss}", 1620, seen);
+        // (three signals at once: a long text, cut before the buttons)
+        rx.ReceivingText = string.Join("   ", new[] { 1620, 1520, 1380 }.Select(f =>
+            L.F("réception en cours · {0:0} Hz · signal manipulé repéré à {1:HH:mm:ss}", f, seen)));
         rx.ReceivingNow = true;
         wf.InvalidateVisual();                    // (a timer does it in the program)
         Again("main-receiving");

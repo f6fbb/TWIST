@@ -322,19 +322,21 @@
                 <Path Data="M4.5,1.5 H12.5 V9.5 M1.5,4.5 H9.5 V12.5 H1.5 Z" />
               </Button>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-              <TextBlock Classes="h2" Text="Spots" />
+            <!-- (a DockPanel, not a StackPanel: the text gets the width left by
+                 the buttons and is cut there, instead of covering them) -->
+            <DockPanel VerticalAlignment="Center" Margin="0,0,16,0">
+              <TextBlock DockPanel.Dock="Left" Classes="h2" Text="Spots" Margin="0,0,16,0" />
               <!-- a signal being received: said in place of the counts, so
                    that the list does not move (testers, 0.18) -->
-              <Panel VerticalAlignment="Center">
-                <TextBlock Classes="muted" Text="{Binding SpotsSummary}" IsVisible="{Binding !ReceivingNow}" />
+              <Panel VerticalAlignment="Center" HorizontalAlignment="Left">
+                <TextBlock Classes="muted" Text="{Binding SpotsSummary}" IsVisible="{Binding !ReceivingNow}" TextTrimming="CharacterEllipsis" />
                 <Border x:Name="ReceivingBadge" Background="{DynamicResource AccentBg}" CornerRadius="4" Padding="8,2"
                         IsVisible="{Binding ReceivingNow}" ToolTip.Tip="{Binding SpotsSummary}">
                   <TextBlock Classes="mono" FontSize="12" Foreground="{DynamicResource Classic}" Text="{Binding ReceivingText}"
                              TextTrimming="CharacterEllipsis" />
                 </Border>
               </Panel>
-            </StackPanel>
+            </DockPanel>
           </DockPanel>
           <!-- a new version (MainWindowViewModel.Updates.cs) -->
           <Border DockPanel.Dock="Top" Padding="12,8" Background="{DynamicResource AccentBg}" IsVisible="{Binding UpdateBanner}">
