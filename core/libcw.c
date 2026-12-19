@@ -26,8 +26,10 @@ struct cwl_decoder {
     double keep;
     float  *ring;
     long   cap, w, count;
-    long   fresh;               /* samples pushed since the last deep decode */
-    double c_snr, c_freq;       /* the carriers' SNR and tone, last deep decode */
+    /* per zone searched (its centre): the samples pushed since its last
+     * deep decode, the carriers' SNR and tone found then */
+    struct { double fc; long fresh; double c_snr, c_freq; } z[4];
+    int    nz;
     /* the last decode */
     cwl_text_t texts[1 + CW_MAX_TEXTS];
     int    ntexts;
@@ -68,7 +70,7 @@ TWL_API void cwl_destroy(cwl_decoder *d)
 TWL_API void cwl_clear(cwl_decoder *d)
 {
     if (!d) return;
-    d->w = d->count = 0; d->phase = 0; d->fresh = 0; d->c_snr = d->c_freq = 0;
+    d->w = d->count = 0; d->phase = 0; d->nz = 0;
     if (d->hist) memset(d->hist, 0, (d->ntaps - 1) * sizeof *d->hist);
     d->ntexts = 0;
 }
@@ -110,7 +112,7 @@ static int setup(cwl_decoder *d, int fs_in)
     d->cap = (long)(d->keep * d->fs);
     d->ring = malloc(d->cap * sizeof *d->ring);
     if (!d->ring) goto oom;
-    d->w = d->count = 0; d->phase = 0; d->fresh = 0; d->c_snr = d->c_freq = 0;
+    d->w = d->count = 0; d->phase = 0; d->nz = 0;
     return 0;
 oom:
     release(d);
@@ -123,7 +125,7 @@ static void put(cwl_decoder *d, float v)
     d->ring[d->w] = v;
     d->w = (d->w + 1) % d->cap;
     if (d->count < d->cap) d->count++;
-    d->fresh++;
+    for (int i = 0; i < d->nz; i++) d->z[i].fresh++;
 }
 
 TWL_API int cwl_push(cwl_decoder *d, const float *x, int n, int fs)
@@ -190,10 +192,16 @@ TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s, twl_spot_t *spot
     int rc = cw_fast(a + off, nf, d->fs, s->f_center, s->tol, rf, NULL);
     if (rc == 0 && rf->fixed_ok) { rf->t0 += (double)off / d->fs; rf->t1 += (double)off / d->fs; }
     memset(r, 0, sizeof *r);
-    if (rc == 0 && d->count >= 60L * d->fs && d->fresh >= 30L * d->fs) {
+    int zi = 0;
+    while (zi < d->nz && d->z[zi].fc != s->f_center) zi++;
+    if (zi == d->nz) {                          /* a new zone: decoded deep at once */
+        if (d->nz < 4) d->nz++; else { memmove(d->z, d->z + 1, 3 * sizeof d->z[0]); zi = 3; }
+        d->z[zi].fc = s->f_center; d->z[zi].fresh = d->count; d->z[zi].c_snr = d->z[zi].c_freq = 0;
+    }
+    if (rc == 0 && d->count >= 60L * d->fs && d->z[zi].fresh >= 30L * d->fs) {
         rc = cw_analyse(a, d->count, d->fs, s->f_center, s->tol, r, NULL);
-        d->fresh = 0;
-        if (rc == 0) { d->c_snr = r->ncarriers > 0 ? r->snr : 0; d->c_freq = r->ncarriers > 0 ? r->freq : 0; }
+        d->z[zi].fresh = 0;
+        if (rc == 0) { d->z[zi].c_snr = r->ncarriers > 0 ? r->snr : 0; d->z[zi].c_freq = r->ncarriers > 0 ? r->freq : 0; }
     }
     free(a);
     if (rc < 0) { free(r); free(rf); snprintf(d->err, sizeof d->err, "out of memory"); return -1; }
@@ -205,7 +213,7 @@ TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s, twl_spot_t *spot
             r->fixed_ok = 1; r->t0 = rf->t0; r->t1 = rf->t1;
             /* (the SNR: the carriers' when the deep decoding found them - the
              * convention; else the fast reading's, on the elements) */
-            r->snr = d->c_freq > 0 && fabs(d->c_freq - rf->freq) < 3 ? d->c_snr : rf->snr;
+            r->snr = d->z[zi].c_freq > 0 && fabs(d->z[zi].c_freq - rf->freq) < 3 ? d->z[zi].c_snr : rf->snr;
             r->freq = rf->freq; r->unit = rf->unit;
         }
     }
