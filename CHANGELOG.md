@@ -26,7 +26,11 @@ A test version (not published as a Release).
   settle on one text (F1ZSA, JZ3SA, F1ZSA...); words read in a cycle
   found not Morse; a callsign with a one-letter suffix (F1Z: special
   event stations, not beacons).
-- A new real recording in the tests (F1ZSA with QSB).
+- Short carriers (5 s in a cycle of 40, F1ZXK), weak: the keyed CW
+  around them was taken as part of the carriers, and nothing decoded.
+  The carriers' level is now taken higher (90th percentile) and the
+  thresholds raised.
+- New real recordings in the tests (F1ZSA with QSB, F1ZXK).
 
 ## [1.1.0-beta.1] - 2026-12-18
 

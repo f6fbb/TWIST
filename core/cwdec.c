@@ -250,9 +250,10 @@ static double noise_on_carriers(const float *x, long n, int fs, double f, const 
 static int find_tunes(const bb_t *b, double N0, tune_t *tu, int max)
 {
     /* coherent 0.5 s blocks, their mean over 4 s; the level of the
-     * carriers: the 75th percentile of that mean within +-45 s (a carrier
-     * fills more than half of a cycle); a carrier: above 0.6 of the level,
-     * until below 0.45, gaps of less than 2 s merged, 3 s at least */
+     * carriers: the 90th percentile of that mean within +-45 s (carriers
+     * may be short - 5 s in 40, F1ZXK - and dense CW comes to half their
+     * level); a carrier: above 0.7 of the level, until below 0.55, gaps
+     * of less than 2 s merged, 3 s at least */
     double B = 0.5, T = (double)b->n / BBR;
     int nb = (int)(T / B), w = 8, win = 90;
     if (nb < 8) return 0;
@@ -270,13 +271,13 @@ static int find_tunes(const bb_t *b, double N0, tune_t *tu, int max)
         int k = 0;
         for (int j = i - win; j <= i + win; j++) if (j >= 0 && j < nb) tmp[k++] = s[j];
         qsort(tmp, k, sizeof *tmp, cmpd);
-        lv[i] = tmp[(int)(0.75 * (k - 1))];
+        lv[i] = tmp[(int)(0.9 * (k - 1))];
     }
     int n = 0, in = 0, st = 0;
     int rs[256], re[256], nr = 0;
     double sd = Nb * sqrt(2.0 / w);                   /* noise of s, signal-free */
     for (int i = 0; i <= nb; i++) {
-        int on = i < nb && lv[i] > 4 * sd && (in ? s[i] > 0.45 * lv[i] : s[i] > 0.6 * lv[i]);
+        int on = i < nb && lv[i] > 4 * sd && (in ? s[i] > 0.55 * lv[i] : s[i] > 0.7 * lv[i]);
         if (on && !in) { in = 1; st = i; }
         if (!on && in) {
             in = 0;

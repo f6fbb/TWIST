@@ -180,6 +180,10 @@ expect "operad: real recording F5ZAL" "$out" "OPERA 05 : F5ZAL"
 out=$(./cwd -f 1500 -t 200 -a -T 120000 tests/real/cw_f1zsa_qsb.wav 2>&1)
 expect "cwd: real recording F1ZSA with QSB" "$out" " 1502 CW  : F1ZSA IN95VO$"
 if printf '%s\n' "$out" | grep " CW  : " | grep -qv "F1ZSA IN95VO"; then bad "cwd: F1ZSA with QSB, no other call"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: F1ZSA with QSB, no other call"; fi
+# F1ZXK (144.4865 MHz, 2026-12-19): short carriers (5 s) in a long
+# cycle, weak - its keyed CW was taken as part of the carriers
+out=$(./cwd -T 120000 tests/real/cw_f1zxk.wav 2>&1)
+expect "cwd: real recording F1ZXK (short carriers)" "$out" " 804 CW  : F1ZXK JN18AS$"
 out=$(./cwd -a -T 120000 tests/real/carrier_772.wav 2>&1)
 if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: a carrier alone, nothing"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: a carrier alone, nothing"; fi
 
