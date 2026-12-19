@@ -122,6 +122,7 @@ int main(int argc, char **argv)
 
     if (diag) {                       /* the same decoder, its steps on stderr */
         cw_result_t r;
+        cw_fast(x, nx, fs, s.f_center, s.tol, &r, stderr);
         cw_analyse(x, nx, fs, s.f_center, s.tol, &r, stderr);
     }
     /* through the library, as the application uses it: the file pushed

@@ -1468,3 +1468,283 @@ out:
     free(acc); free(F); free(tmp); free(b.C);
     return rc;
 }
+
+/* ---------------- the fast reading: as the ear does ----------------
+ * For a signal heard well: no carriers needed, no cycles added. The
+ * envelope (coherent windows of 0.4 unit, every 5 ms) cut half way
+ * between the noise and the level around (the 90th percentile within
+ * +-1.5 s: a fade, QSB, moves it along); where that level is under 8 dB
+ * over the noise, nothing is read ('?'). The runs on and off are classed
+ * by their length - dot or dash, gap in a letter, between letters,
+ * between words - against the unit measured on them (a dot and its gap
+ * last 2 units, whatever the keyer's weighting); an "on" longer than 5
+ * units is a carrier (a word gap). No grid: keyers whose dashes and gaps
+ * are not multiples of the dot stay readable. Accepted: the same
+ * CALL LOC read whole twice or more, and more often than any other. */
+static int cmp_r(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
+
+typedef struct { double t, d; int on; double q; } run_t;  /* on: 1, off: 0, unknown: -1; q: the lowest level over the noise in it */
+
+/* the runs of the envelope (windows w, steps 5 ms) into rn (max): their
+ * count, -1 if out of memory; *snr: median level over the noise where read */
+static int fast_runs(const bb_t *b, double N0, double w, run_t *rn, int max, double *lvl)
+{
+    double h = 0.005, T = (double)b->n / BBR, m = w * b->fs, Noff = N0 * m;
+    int ne = (int)((T - w) / h);
+    if (ne < 100) return 0;
+    double *E = malloc(ne * sizeof *E), *L = malloc(ne * sizeof *L), *tmp = malloc(1024 * sizeof *tmp);
+    if (!E || !L || !tmp) { free(E); free(L); free(tmp); return -1; }
+    for (int i = 0; i < ne; i++) E[i] = bb_energy(b, i * h, i * h + w);
+    /* the level around: every 0.1 s, from every 3rd window within +-1.5 s */
+    int W = (int)(1.5 / h), st = 20;
+    for (int i = 0; i < ne; i += st) {
+        int k = 0;
+        for (int j = i - W; j <= i + W && k < 1024; j += 3) if (j >= 0 && j < ne) tmp[k++] = E[j];
+        qsort(tmp, k, sizeof *tmp, cmp_r);
+        double v = tmp[(int)(0.9 * (k - 1))];
+        for (int j = i; j < i + st && j < ne; j++) L[j] = v;
+    }
+    int nr = 0, cur = -2; double t0 = 0, qm = 1e300;
+    double sl = 0; int nl = 0;
+    for (int i = 0; i <= ne && nr < max; i++) {
+        int s;
+        if (i == ne) s = -3;
+        else {
+            double sig = L[i] - Noff;
+            if (sig < 5.3 * Noff) s = -1;                       /* under 8 dB: not read */
+            else {
+                double thr = Noff + 0.5 * sig, hy = 0.08 * sig;
+                s = cur == 1 ? E[i] > thr - hy : E[i] > thr + hy;
+                if (s) { sl += sig / Noff; nl++; }
+            }
+        }
+        if (s != cur) {
+            if (cur > -2 && i > 0) { rn[nr].t = t0; rn[nr].d = i * h - t0; rn[nr].on = cur; rn[nr].q = qm; nr++; }
+            cur = s; t0 = i * h; qm = 1e300;
+        }
+        if (i < ne) { double q = (L[i] - Noff) / Noff; if (q < qm) qm = q; }
+    }
+    *lvl = nl ? sl / nl : 0;
+    free(E); free(L); free(tmp);
+    return nr;
+}
+
+/* glitches (shorter than g) merged into the runs around them */
+static int fast_merge(run_t *rn, int nr, double g)
+{
+    int k = 0;
+    for (int i = 0; i < nr; i++) {
+        if (rn[i].d < g && rn[i].on >= 0 && k > 0 && i + 1 < nr && rn[k - 1].on == rn[i + 1].on) {
+            rn[k - 1].d += rn[i].d + rn[i + 1].d;
+            rn[k - 1].q = fmin(rn[k - 1].q, fmin(rn[i].q, rn[i + 1].q)) * 0.999;   /* (a glitch: not clean) */
+            rn[k - 1].q = -fabs(rn[k - 1].q);
+            i++;
+            continue;
+        }
+        if (k > 0 && rn[k - 1].on == rn[i].on) { rn[k - 1].d += rn[i].d; rn[k - 1].q = fmin(rn[k - 1].q, rn[i].q); continue; }
+        rn[k++] = rn[i];
+    }
+    return k;
+}
+
+/* the unit from the runs: dots and dashes (two classes of "on"), the gaps
+ * in letters (the "off" shorter than most dashes): u = (dot + gap) / 2.
+ * 0 if not Morse-like */
+static double fast_unit(const run_t *rn, int nr)
+{
+    double on[4096], of[4096]; int no = 0, nf = 0;
+    for (int i = 0; i < nr; i++) {
+        if (rn[i].on == 1 && rn[i].d < 0.8 && no < 4096) on[no++] = rn[i].d;
+    }
+    if (no < 12) return 0;
+    qsort(on, no, sizeof *on, cmp_r);
+    double lo = log(on[no / 10]), hi = log(on[(9 * no) / 10]);
+    for (int it = 0; it < 20; it++) {                       /* 2-means, log lengths */
+        double sl = 0, sh = 0; int nl = 0, nh = 0;
+        for (int i = 0; i < no; i++) {
+            double v = log(on[i]);
+            if (fabs(v - lo) < fabs(v - hi)) { sl += v; nl++; } else { sh += v; nh++; }
+        }
+        if (!nl || !nh) return 0;
+        lo = sl / nl; hi = sh / nh;
+    }
+    double dot = exp(lo), dash = exp(hi);
+    if (dash / dot < 2.2 || dash / dot > 6) return 0;
+    for (int i = 0; i + 1 < nr; i++)
+        if (rn[i].on == 0 && rn[i].d < 0.75 * dash && rn[i].d > 0.3 * dot && nf < 4096) of[nf++] = rn[i].d;
+    if (nf < 8) return 0;
+    qsort(of, nf, sizeof *of, cmp_r);
+    double gap = of[nf / 2], u = (dot + gap) / 2;
+    if (u < 0.035 || u > 0.17) return 0;                     /* 7 to 34 wpm */
+    return u;
+}
+
+#define QCLEAN 31.6       /* 15 dB */
+/* a copy of CALL LOC read without a doubt: its runs a .. z (z: the gap
+ * after it; ws: the gap between the words), measured on themselves (its
+ * own unit - the global one may come from other things on the tone, a
+ * digital frame): dots alike (+-35 %), dashes alike (+-25 %), 2.2 to 4
+ * dots long; gaps in letters alike; gaps between letters 2.4 units or
+ * more and alike; between the words 5.5 units or more; 15 dB or more over
+ * the noise everywhere and steady (within 5 dB: a dot gone in a fade
+ * looks like a gap), no glitch merged */
+static int copy_clean(const run_t *rn, int a, int z, int ws, FILE *lg)
+{
+    double sd = 0, sD = 0, sg = 0, sl = 0; int nd = 0, nD = 0, ng = 0, nl = 0;
+    double dmax = 0;
+    for (int i = a; i < z; i++) if (rn[i].on == 1 && rn[i].d > dmax) dmax = rn[i].d;
+    /* dots / dashes: split at the middle of the shortest and longest on */
+    double dmin = 1e9;
+    for (int i = a; i < z; i++) if (rn[i].on == 1 && rn[i].d < dmin) dmin = rn[i].d;
+    double cut = sqrt(dmin * dmax);
+    for (int i = a; i < z; i++) {
+        if (rn[i].on == -1 || rn[i].q < QCLEAN) { V("fast: copy not clean (level)\n"); return 0; }
+        if (rn[i].on == 1) { if (rn[i].d < cut) { sd += rn[i].d; nd++; } else { sD += rn[i].d; nD++; } }
+    }
+    if (!nd || !nD) return 0;
+    /* steady: no fading over it (a faded dot looks like a gap) */
+    double qa = 1e300, qb = 0;
+    for (int i = a; i < z; i++) { if (rn[i].q < qa) qa = rn[i].q; if (rn[i].q > qb) qb = rn[i].q; }
+    if (qa < 0.316 * qb) { V("fast: copy not clean (fading, %.1f dB)\n", 10 * log10(qb / qa)); return 0; }
+    double dot = sd / nd, dash = sD / nD;
+    if (dash / dot < 2.2 || dash / dot > 4.5) { V("fast: copy not clean (dash %.2f dots)\n", dash / dot); return 0; }
+    for (int i = a; i < z; i++) if (rn[i].on == 0 && rn[i].d < 1.6 * dot + 0.5 * (dash - dot)) { sg += rn[i].d; ng++; }
+    if (!ng) return 0;
+    double gap = sg / ng, u = (dot + gap) / 2;
+    for (int i = a; i < z; i++) {
+        double d = rn[i].d;
+        if (rn[i].on == 1) {
+            if (d < cut ? fabs(d - dot) > 0.35 * dot : fabs(d - dash) > 0.25 * dash) { V("fast: copy not clean (element %.2f u)\n", d / u); return 0; }
+        }
+        else if (d < 1.6 * dot + 0.5 * (dash - dot)) {
+            if (fabs(d - gap) > 0.35 * gap) { V("fast: copy not clean (gap %.2f u)\n", d / u); return 0; }
+        }
+        else if (i == ws) { if (d < 5.5 * u) { V("fast: copy not clean (word gap %.2f u)\n", d / u); return 0; } }
+        else { if (d < 2.4 * u || d > 5 * u) { V("fast: copy not clean (letter gap %.2f u)\n", d / u); return 0; } sl += d; nl++; }
+    }
+    if (nl) {
+        double lm = sl / nl;
+        for (int i = a; i < z; i++)
+            if (rn[i].on == 0 && i != ws && rn[i].d >= 1.6 * dot + 0.5 * (dash - dot) && fabs(rn[i].d - lm) > 0.25 * lm) { V("fast: copy not clean (letter gaps unequal)\n"); return 0; }
+    }
+    return 1;
+}
+
+int cw_fast(const float *x, long n, int fs, double fc, double tol, cw_result_t *r, FILE *lg)
+{
+    memset(r, 0, sizeof *r);
+    if (n < 10L * fs || fs < 2000) return 0;
+    double N0;
+    double f = find_freq(x, n, fs, fc, tol, &N0);
+    if (f < 0 || N0 < 0) return -1;
+    if (N0 == 0) return 0;
+    bb_t b;
+    if (bb_make(&b, x, n, fs, f)) return -1;
+    r->freq = f;
+    int max = 20000, rc = 0;
+    run_t *rn = malloc(max * sizeof *rn);
+    char *text = malloc(TXT * 4);
+    unsigned char *ck = calloc(TXT * 4, 1);
+    double *tc = malloc(TXT * 4 * sizeof *tc);
+    int *r0 = malloc(TXT * 4 * sizeof *r0), *r1 = malloc(TXT * 4 * sizeof *r1);   /* each character's runs: r0 .. r1 (the gap after) */
+    if (!rn || !text || !tc || !ck || !r0 || !r1) { rc = -1; goto out; }
+    /* the unit from windows of 20 ms, then the runs again with 0.4 unit */
+    double lvl, u = 0;
+    int nr = fast_runs(&b, N0, 0.02, rn, max, &lvl);
+    if (nr < 0) { rc = -1; goto out; }
+    nr = fast_merge(rn, nr, 0.025);
+    u = fast_unit(rn, nr);
+    V("fast: tone %.2f Hz, unit %.1f ms\n", f, 1000 * u);
+    if (u <= 0) goto out;
+    double w = fmax(0.015, 0.4 * u);
+    nr = fast_runs(&b, N0, w, rn, max, &lvl);
+    if (nr < 0) { rc = -1; goto out; }
+    nr = fast_merge(rn, nr, 0.3 * u);
+    double u2 = fast_unit(rn, nr);
+    if (u2 > 0) u = u2;
+    V("fast: unit %.1f ms (%.1f wpm), level %.1f dB over the noise in %.0f ms\n", 1000 * u, 1.2 / u, 10 * log10(lvl + 1e-9), 1000 * w);
+    /* the text, each character with its time */
+    /* clean: every run of the character far from the limits of its class
+     * and 15 dB or more over the noise; and the gap after it too */
+    char sym[16]; int nsy = 0, nt = 0, cln = 1, ri0 = 0; double ts = 0;
+    int cap = TXT * 4 - 4;
+#define ON_CLEAN(d) ((d) < 2 * u ? (d) > 0.4 * u && (d) < 1.5 * u : (d) > 2.3 * u && (d) < 4 * u)
+    for (int i = 0; i <= nr && nt < cap; i++) {
+        int end = i == nr;
+        if (!end && rn[i].on == 1 && rn[i].d <= 5 * u) {
+            if (!nsy) { ts = rn[i].t; cln = 1; ri0 = i; }
+            if (!(rn[i].q >= QCLEAN && ON_CLEAN(rn[i].d))) cln = 0;
+            if (nsy < 15) sym[nsy++] = rn[i].d < 2 * u ? '.' : '-';
+            else nsy = 99;
+            continue;
+        }
+        /* an off, a carrier or not read: the letter ends unless a gap in it */
+        if (!end && rn[i].on == 0 && rn[i].d < 2 * u && i > 0) {
+            if (rn[i].d < 0.5 * u || rn[i].d > 1.7 * u || rn[i].q < QCLEAN) cln = 0;
+            continue;
+        }
+        /* the gap after the letter: clear (not 1.7 to 2.6 units, nor 4.6 to
+         * 5.8 - between letter and word) */
+        if (!end && nsy && (rn[i].on != 0 || (rn[i].d > 1.7 * u && rn[i].d < 2.6 * u) || (rn[i].d > 4.6 * u && rn[i].d < 5.8 * u) || rn[i].q < QCLEAN)) cln = 0;
+        if (nsy) {
+            char c = '?';
+            if (nsy < 16) {
+                sym[nsy] = 0;
+                for (int q = 0; q < NSYM; q++) if (!strcmp(CODE[q], sym)) { c = ALPHA[q]; break; }
+            }
+            tc[nt] = ts; ck[nt] = cln && c != '?'; r0[nt] = ri0; r1[nt] = i; text[nt++] = c; nsy = 0;
+        }
+        if (end) break;
+        int sp = rn[i].on != 0 || rn[i].d >= 5 * u;
+        if (rn[i].on == -1 && nt > 0) { tc[nt] = rn[i].t; text[nt++] = '?'; }
+        if (sp && nt > 0 && text[nt - 1] != ' ') { tc[nt] = rn[i].t; text[nt++] = ' '; }
+    }
+    text[nt] = 0;
+    V("fast: %s\n", text);
+    if (lg && getenv("CWD_CLEAN")) { for (int i = 0; i < nt; i++) fputc(text[i] == ' ' ? ' ' : ck[i] ? '+' : '-', lg); fputc('\n', lg); }
+    /* the CALL LOC read whole: each pair of words */
+    {
+        char *wd[2048]; double wt[2048], we[2048]; int nw = 0, wc[2048], wa[2048], wz[2048];
+        for (int i = 0; i < nt && nw < 2048; ) {
+            while (i < nt && text[i] == ' ') i++;
+            if (i >= nt) break;
+            int a = i, c = 1;
+            while (i < nt && text[i] != ' ') { c &= ck[i]; i++; }
+            wc[nw] = c; wa[nw] = a; wz[nw] = i - 1;
+            wd[nw] = text + a; wt[nw] = tc[a]; we[nw] = i < nt ? tc[i] : tc[i - 1]; nw++;
+            if (i < nt) text[i++] = 0;
+        }
+        char cl[64][48]; int cn[64] = {0}, cc[64] = {0}, ncl = 0; double c0[64], c1[64];
+        for (int i = 0; i + 1 < nw; i++) {
+            char c[TXT];
+            if (strlen(wd[i]) + strlen(wd[i + 1]) + 2 > 40) continue;
+            snprintf(c, sizeof c, "%s %s", wd[i], wd[i + 1]);
+            if (!is_call_loc(c)) continue;
+            int k;
+            for (k = 0; k < ncl; k++) if (!strcmp(cl[k], c)) break;
+            if (k == ncl) { if (ncl == 64) continue; snprintf(cl[ncl++], 48, "%s", c); }
+            cn[k]++; c0[k] = wt[i]; c1[k] = we[i + 1];
+            if (wc[i] + wc[i + 1] >= 0 && copy_clean(rn, r0[wa[i]], r1[wz[i + 1]], r1[wz[i]], lg)) cc[k]++;
+        }
+        int bi = -1, second = 0;
+        for (int k = 0; k < ncl; k++) {
+            V("fast: %s read %d times (%d clean)\n", cl[k], cn[k], cc[k]);
+            if (bi < 0 || cn[k] > cn[bi]) { if (bi >= 0) second = cn[bi]; bi = k; }
+            else if (cn[k] > second) second = cn[k];
+        }
+        /* twice; or once, clean, and nothing else read (a strong signal
+         * read without a doubt, as the ear does at the first copy) */
+        if (bi >= 0 && ((cn[bi] >= 2 && cn[bi] > second) || (ncl == 1 && cc[bi] >= 1))) {
+            snprintf(r->fixed, sizeof r->fixed, "%s", cl[bi]);
+            r->fixed_ok = 1; r->t0 = c0[bi]; r->t1 = c1[bi];
+            r->unit = u;
+            /* its level: over the noise in the window, back to 2500 Hz */
+            double m = w * fs;
+            r->snr = 10 * log10(lvl * N0 * m / (m * m) * 2 / (N0 * 2500.0 / (fs / 2.0)) + 1e-30);
+            V("fast: %s OK\n", r->fixed);
+        }
+    }
+out:
+    free(rn); free(text); free(tc); free(ck); free(r0); free(r1); free(b.C);
+    return rc;
+}

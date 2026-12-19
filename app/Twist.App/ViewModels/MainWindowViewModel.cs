@@ -413,7 +413,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     partial void OnWidthHzChanged(string value) => ApplySettings();
     partial void OnRadioFrequencyChanged(string value)
     {
-        Volatile.Write(ref _radioMHz, Num(value) is double m && m > 0 ? m : 0);   // for the decoding thread (WAV names)
+        double old = Volatile.Read(ref _radioMHz), mhz = Num(value) is double m && m > 0 ? m : 0;
+        Volatile.Write(ref _radioMHz, mhz);   // for the decoding thread (WAV names)
+        // another frequency (more than 1 kHz away: not a CAT tweak): the CW
+        // decoder starts afresh, its audio was the beacon before
+        if (old > 0 && mhz > 0 && Math.Abs(mhz - old) > 0.001) _rx?.CwRestart();
         Touch();
     }
     double _radioMHz;

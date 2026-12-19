@@ -25,9 +25,10 @@ public sealed record CwProgress(double HeldSeconds, double NextInSeconds, string
 // frames that ENDED since the previous pass (twl_decode_recent); a
 // frame seen by two passes is reported once.
 //
-// The CW of beacons (libcw) needs several minutes of audio: each pass
-// gives it the samples that came since the previous one (it keeps them
-// itself), and every 30 s of audio it decodes them all.
+// The CW of beacons (libcw): each pass gives it the samples that came
+// since the previous one (it keeps them itself), and every 10 s of audio
+// it decodes: a fast reading (a signal heard well, the last 2 minutes)
+// and, every 30 s, the deep one (weak signals, several cycles added).
 //
 // All the decoding runs in that single thread (FFTW is not thread-safe);
 // the interface only receives events, and reads the level meter.
@@ -69,7 +70,7 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
     // start: for the journal and the interface
     public event Action<List<(DateTime start, CwText text)>>? CwDecoded;
     public event Action<CwProgress>? CwProgressed;
-    public const double CwEvery = 30, CwDupSeconds = 600;
+    public const double CwEvery = 10, CwFirst = 10, CwDupSeconds = 600;
     bool _live;
     public event Action<string>? Message;
 
@@ -436,6 +437,11 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
     readonly List<DateTime> _cwTextSeen = new();
     string _cwReading = ""; bool _cwSure; DateTime? _cwReadUtc;
 
+    // the radio moved to another frequency: the audio held for CW is that
+    // of the beacon before - dropped (from any thread; done at the next pass)
+    int _cwReset;
+    public void CwRestart() => Interlocked.Exchange(ref _cwReset, 1);
+
     // the new samples to the CW decoder, a decode every CwEvery s of audio;
     // returns the number of new spots
     int CwPass(DateTime endUtc, double delay)
@@ -443,6 +449,7 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
         if (_cw is null) return 0;
         bool on; CwSettings cs;
         lock (_lock) { on = _cwOn; cs = _cwSettings; }
+        if (Interlocked.Exchange(ref _cwReset, 0) == 1 && _cwFrom >= 0) { _cw.Clear(); _cwFrom = Count(); _cwAudio = 0; _cwReading = ""; _cwSure = false; _cwReadUtc = null; }
         if (!on) { if (_cwFrom >= 0) { _cw.Clear(); _cwFrom = -1; _cwReading = ""; _cwReadUtc = null; } return 0; }
         int fs = _audio.Stats.Rate;
         if (fs <= 0) return 0;
@@ -460,9 +467,9 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
             _cwFrom = now;
             _cwAudio += (double)n / fs;
         }
-        if (_cwAudio < CwEvery || _cw.Held < 60)
+        if (_cwAudio < CwEvery || _cw.Held < CwFirst)
         {
-            CwProgressed?.Invoke(new CwProgress(_cw.Held, Math.Max(CwEvery - _cwAudio, 60 - _cw.Held), _cwReading, _cwSure, _cwReadUtc));
+            CwProgressed?.Invoke(new CwProgress(_cw.Held, Math.Max(CwEvery - _cwAudio, CwFirst - _cw.Held), _cwReading, _cwSure, _cwReadUtc));
             return 0;
         }
         _cwAudio = 0;

@@ -170,8 +170,11 @@ if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: digital frames are not C
 out=$(./cwd -T 120000 tests/real/cw_f1zsa.wav 2>&1)
 expect "cwd: real recording F1ZSA" "$out" " 802 CW  : F1ZSA IN95VO$"
 expect "cwd: F1ZSA, its SNR (carrier, 2500 Hz)" "$out" "^120000  1[23] "
+# (F5ZAL sends its CW too, at 10 wpm after each OPERA frame: read by the
+# fast reading; the OPERA frame itself is never read as a callsign)
 out=$(./cwd -f 800 -a -T 120000 tests/real/opera_f5zal.wav 2>&1)
-if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: real OPERA F5ZAL is not CW"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: real OPERA F5ZAL is not CW"; fi
+expect "cwd: real F5ZAL, its CW between OPERA frames" "$out" " 774 CW  : F5ZAL JN12LL$"
+if printf '%s\n' "$out" | grep " CW  : " | grep -qv "F5ZAL JN12LL"; then bad "cwd: real F5ZAL, no other call"; else ok "cwd: real F5ZAL, no other call"; fi
 out=$(./operad -f 800 -T 120000 tests/real/opera_f5zal.wav 2>&1)
 expect "operad: real recording F5ZAL" "$out" "OPERA 05 : F5ZAL"
 # F1ZSA again (144.4865 MHz, 2026-12-19, two recordings joined, 173 s), at 1502 Hz with fast QSB:

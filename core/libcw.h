@@ -58,12 +58,16 @@ TWL_API void cwl_clear(cwl_decoder *d);
 /* Seconds of audio kept now (the newest sample is at that time). */
 TWL_API double cwl_held(const cwl_decoder *d);
 
-/* Decodes the audio kept. Fills at most max_spots entries of spots (0 or
- * 1: the beacon's CALL LOC, only when sure - every character, and the
- * cycles agreeing) and returns their number, or -1 on error. Times are in
- * seconds from the oldest sample kept (the newest: cwl_held), the spot's
- * those of the last copy of CALL LOC; proto TWL_PROTO_CW; snr: the
- * carriers' level (dB in 2500 Hz). */
+/* Decodes the audio kept. Two readings: a fast one, as the ear does,
+ * over the last 2 minutes (a signal heard well: the same CALL LOC read
+ * whole twice), from 10 s of audio; and the deep one (the copies of
+ * several cycles added: weak signals), over all of it, from 60 s and then
+ * every 30 s of new audio - call this as often as wished (every 10 s).
+ * Fills at most max_spots entries of spots (0 or 1: the beacon's
+ * CALL LOC, only when sure) and returns their number, or -1 on error.
+ * Times are in seconds from the oldest sample kept (the newest:
+ * cwl_held), the spot's those of the last copy of CALL LOC; proto
+ * TWL_PROTO_CW; snr: the signal's level (dB in 2500 Hz). */
 TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s,
                        twl_spot_t *spots, int max_spots);
 

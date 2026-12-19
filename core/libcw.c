@@ -26,6 +26,8 @@ struct cwl_decoder {
     double keep;
     float  *ring;
     long   cap, w, count;
+    long   fresh;               /* samples pushed since the last deep decode */
+    double c_snr, c_freq;       /* the carriers' SNR and tone, last deep decode */
     /* the last decode */
     cwl_text_t texts[1 + CW_MAX_TEXTS];
     int    ntexts;
@@ -66,7 +68,7 @@ TWL_API void cwl_destroy(cwl_decoder *d)
 TWL_API void cwl_clear(cwl_decoder *d)
 {
     if (!d) return;
-    d->w = d->count = 0; d->phase = 0;
+    d->w = d->count = 0; d->phase = 0; d->fresh = 0; d->c_snr = d->c_freq = 0;
     if (d->hist) memset(d->hist, 0, (d->ntaps - 1) * sizeof *d->hist);
     d->ntexts = 0;
 }
@@ -108,7 +110,7 @@ static int setup(cwl_decoder *d, int fs_in)
     d->cap = (long)(d->keep * d->fs);
     d->ring = malloc(d->cap * sizeof *d->ring);
     if (!d->ring) goto oom;
-    d->w = d->count = 0; d->phase = 0;
+    d->w = d->count = 0; d->phase = 0; d->fresh = 0; d->c_snr = d->c_freq = 0;
     return 0;
 oom:
     release(d);
@@ -121,6 +123,7 @@ static void put(cwl_decoder *d, float v)
     d->ring[d->w] = v;
     d->w = (d->w + 1) % d->cap;
     if (d->count < d->cap) d->count++;
+    d->fresh++;
 }
 
 TWL_API int cwl_push(cwl_decoder *d, const float *x, int n, int fs)
@@ -171,17 +174,42 @@ TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s, twl_spot_t *spot
         if (d->fs_in) { int f = d->fs_in; if (setup(d, f)) return -1; }
         return 0;
     }
-    if (!d->ring || d->count < 20L * d->fs) return 0;
+    if (!d->ring || d->count < 10L * d->fs) return 0;
     float *a = malloc(d->count * sizeof *a);
-    cw_result_t *r = malloc(sizeof *r);
-    if (!a || !r) { free(a); free(r); snprintf(d->err, sizeof d->err, "out of memory"); return -1; }
+    cw_result_t *r = malloc(sizeof *r), *rf = malloc(sizeof *rf);
+    if (!a || !r || !rf) { free(a); free(r); free(rf); snprintf(d->err, sizeof d->err, "out of memory"); return -1; }
     long first = (d->w - d->count + d->cap) % d->cap, n1 = d->cap - first;
     if (n1 > d->count) n1 = d->count;
     memcpy(a, d->ring + first, n1 * sizeof *a);
     memcpy(a + n1, d->ring, (d->count - n1) * sizeof *a);
-    int rc = cw_analyse(a, d->count, d->fs, s->f_center, s->tol, r, NULL);
+    /* 1. the fast reading (as the ear: a signal heard well, each copy
+     * alone) over the last 2 minutes; 2. the deep decoding (the copies
+     * of several cycles added: weak signals) over all of it, once 60 s
+     * are kept and every 30 s of new audio */
+    long nf = d->count < 120L * d->fs ? d->count : 120L * d->fs, off = d->count - nf;
+    int rc = cw_fast(a + off, nf, d->fs, s->f_center, s->tol, rf, NULL);
+    if (rc == 0 && rf->fixed_ok) { rf->t0 += (double)off / d->fs; rf->t1 += (double)off / d->fs; }
+    memset(r, 0, sizeof *r);
+    if (rc == 0 && d->count >= 60L * d->fs && d->fresh >= 30L * d->fs) {
+        rc = cw_analyse(a, d->count, d->fs, s->f_center, s->tol, r, NULL);
+        d->fresh = 0;
+        if (rc == 0) { d->c_snr = r->ncarriers > 0 ? r->snr : 0; d->c_freq = r->ncarriers > 0 ? r->freq : 0; }
+    }
     free(a);
-    if (rc < 0) { free(r); snprintf(d->err, sizeof d->err, "out of memory"); return -1; }
+    if (rc < 0) { free(r); free(rf); snprintf(d->err, sizeof d->err, "out of memory"); return -1; }
+    /* the fast reading's CALL LOC first; the deep one's against it: none */
+    if (rf->fixed_ok) {
+        if (r->fixed_ok && strcmp(r->fixed, rf->fixed)) { r->fixed_ok = 0; rf->fixed_ok = 0; }
+        else {
+            snprintf(r->fixed, sizeof r->fixed, "%s", rf->fixed);
+            r->fixed_ok = 1; r->t0 = rf->t0; r->t1 = rf->t1;
+            /* (the SNR: the carriers' when the deep decoding found them - the
+             * convention; else the fast reading's, on the elements) */
+            r->snr = d->c_freq > 0 && fabs(d->c_freq - rf->freq) < 3 ? d->c_snr : rf->snr;
+            r->freq = rf->freq; r->unit = rf->unit;
+        }
+    }
+    free(rf);
     int ns = 0;
     if (r->fixed[0]) {
         cwl_text_t *t = &d->texts[d->ntexts++];

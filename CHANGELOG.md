@@ -10,6 +10,28 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.3] - 2026-12-19
+
+A test version (not published as a Release).
+
+### CW of beacons
+- A fast reading, as the ear does, for a signal heard well (8 dB and more
+  over the noise in the Morse's band): each copy of the message read
+  alone, no carriers needed, the unit measured on the copy itself (any
+  keyer's weighting). Accepted: the same CALL LOC read whole twice, or
+  once without a doubt (every element and gap of its class, steady
+  level, 15 dB over the noise) with nothing else read. The spot comes
+  10 to 20 s after the end of the first copy (F1ZXK, F1ZSA off the air),
+  where it took 1.5 to 3 minutes. The deep decoding stays for weak
+  signals.
+- The application decodes every 10 s of audio, from 10 s (was 30 s, from
+  60 s); the deep decoding every 30 s.
+- Another frequency on the radio (CAT or typed, 1 kHz away or more): the
+  CW decoding starts afresh (it went on with the audio of the beacon
+  before).
+- F5ZAL's CW, sent after each OPERA frame, is now read (it was taken for
+  part of the digital frame).
+
 ## [1.1.0-beta.2] - 2026-12-19
 
 A test version (not published as a Release).

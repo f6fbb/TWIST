@@ -327,7 +327,22 @@ Console; about a second of computing for ten minutes of audio). Its
 settings are its own (`cwl_settings_t`: the tone of the CW, the width
 of its search, the minutes kept): `twl_settings_t` is unchanged.
 
-The decoder ([`core/cwdec.c`](../core/cwdec.c)):
+The decoder ([`core/cwdec.c`](../core/cwdec.c)) reads in two ways.
+
+**The fast reading** (`cw_fast`, as the ear does), for a signal heard
+well (8 dB and more over the noise in the Morse's band), over the last
+2 minutes, from 10 s of audio: the envelope cut half way between the
+noise and the level around (followed through fading); runs on and off
+classed by length against the unit (a dot and its gap: 2 units, whatever
+the keyer's weighting); a long "on" is a carrier. No carriers needed, no
+grid. Accepted: the same CALL LOC read whole twice, or once without a
+doubt (each element and gap well inside its class, measured on the copy
+itself; steady level, 15 dB over the noise) with nothing else read.
+
+**The deep decoding** (`cw_analyse`), for weak signals, from 60 s and
+then every 30 s of new audio; the fast reading's CALL LOC goes first,
+and when the two disagree neither is given:
+
 
 1. the tone: the strongest line of the averaged spectrum in the zone;
 2. the carriers: runs of steady energy of 3 s or more, their edges to

@@ -45,4 +45,11 @@ typedef struct {
 int cw_analyse(const float *x, long n, int fs, double fc, double tol,
                cw_result_t *r, FILE *log);
 
+/* The fast reading, as the ear does, for a signal heard well (8 dB and
+ * more over the noise in the Morse's band): no carriers needed, each copy
+ * read alone; r->fixed_ok when the same CALL LOC is read whole twice or
+ * more, and more often than any other. Same arguments and returns. */
+int cw_fast(const float *x, long n, int fs, double fc, double tol,
+            cw_result_t *r, FILE *log);
+
 #endif
