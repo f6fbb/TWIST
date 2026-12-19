@@ -1738,21 +1738,25 @@ int cw_fast(const float *x, long n, int fs, double fc, double tol, cw_result_t *
     if (lg && getenv("CWD_CLEAN")) { for (int i = 0; i < nt; i++) fputc(text[i] == ' ' ? ' ' : ck[i] ? '+' : '-', lg); fputc('\n', lg); }
     /* the CALL LOC read whole: each pair of words */
     {
-        char *wd[2048]; double wt[2048], we[2048]; int nw = 0, wc[2048], wa[2048], wz[2048];
+        char *wd[2048]; double wt[2048], we[2048]; int nw = 0, wa[2048], wz[2048];
         for (int i = 0; i < nt && nw < 2048; ) {
             while (i < nt && text[i] == ' ') i++;
             if (i >= nt) break;
-            int a = i, c = 1;
-            while (i < nt && text[i] != ' ') { c &= ck[i]; i++; }
-            wc[nw] = c; wa[nw] = a; wz[nw] = i - 1;
+            int a = i;
+            while (i < nt && text[i] != ' ') i++;
+            wa[nw] = a; wz[nw] = i - 1;
             wd[nw] = text + a; wt[nw] = tc[a]; we[nw] = i < nt ? tc[i] : tc[i - 1]; nw++;
             if (i < nt) text[i++] = 0;
         }
         char cl[64][48]; int cn[64] = {0}, cc[64] = {0}, ncl = 0; double c0[64], c1[64];
         for (int i = 0; i + 1 < nw; i++) {
             char c[TXT];
-            if (strlen(wd[i]) + strlen(wd[i + 1]) + 2 > 40) continue;
-            snprintf(c, sizeof c, "%s %s", wd[i], wd[i + 1]);
+            /* the locator after the callsign, or after a carrier that
+             * follows it (F5ZVJ, its tune, JN24GB) */
+            int j = i + 1, tn = 0;
+            if (!strcmp(wd[j], "=")) { if (j + 1 >= nw) continue; j++; tn = 1; }
+            if (strlen(wd[i]) + strlen(wd[j]) + 2 > 40) continue;
+            snprintf(c, sizeof c, "%s %s", wd[i], wd[j]);
             /* every copy, characters not read included, for the
              * reconstruction (libcw: the copies of the passes kept) */
             if (is_call_loc_wild(c) && r->ncopy < CW_MAX_COPIES) {
@@ -1760,17 +1764,19 @@ int cw_fast(const float *x, long n, int fs, double fc, double tol, cw_result_t *
                 for (const char *q = c; *q; q++) if (*q != ' ') { L++; kn += *q != '?'; }
                 if (kn * 5 >= L * 3) {
                     cw_copy_t *cp = &r->copy[r->ncopy++];
-                    cp->t = wt[i]; cp->t1 = we[i + 1];
+                    cp->t = wt[i]; cp->t1 = we[j];
                     snprintf(cp->cl, sizeof cp->cl, "%s", c);
-                    cp->clean = kn == L && copy_clean(rn, r0[wa[i]], r1[wz[i + 1]], r1[wz[i]], NULL);
+                    cp->clean = kn == L && (tn ? copy_clean(rn, r0[wa[i]], r1[wz[i]], -1, NULL) && copy_clean(rn, r0[wa[j]], r1[wz[j]], -1, NULL)
+                                             : copy_clean(rn, r0[wa[i]], r1[wz[j]], r1[wz[i]], NULL));
                 }
             }
             if (!is_call_loc(c)) continue;
             int k;
             for (k = 0; k < ncl; k++) if (!strcmp(cl[k], c)) break;
             if (k == ncl) { if (ncl == 64) continue; snprintf(cl[ncl++], 48, "%s", c); }
-            cn[k]++; c0[k] = wt[i]; c1[k] = we[i + 1];
-            if (wc[i] + wc[i + 1] >= 0 && copy_clean(rn, r0[wa[i]], r1[wz[i + 1]], r1[wz[i]], lg)) cc[k]++;
+            cn[k]++; c0[k] = wt[i]; c1[k] = we[j];
+            if (tn ? copy_clean(rn, r0[wa[i]], r1[wz[i]], -1, lg) && copy_clean(rn, r0[wa[j]], r1[wz[j]], -1, lg)
+                   : copy_clean(rn, r0[wa[i]], r1[wz[j]], r1[wz[i]], lg)) cc[k]++;
         }
         int bi = -1, second = 0;
         for (int k = 0; k < ncl; k++) {

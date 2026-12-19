@@ -187,6 +187,10 @@ if printf '%s\n' "$out" | grep " CW  : " | grep -qv "F1ZSA IN95VO"; then bad "cw
 # cycle, weak - its keyed CW was taken as part of the carriers
 out=$(./cwd -T 120000 tests/real/cw_f1zxk.wav 2>&1)
 expect "cwd: real recording F1ZXK (short carriers)" "$out" " 804 CW  : F1ZXK JN18AS$"
+# F5ZVJ (144.4494 MHz, 2026-12-19): FSK, its carrier ("tune") between the
+# callsign and the locator: "VVV BEACON F5ZVJ <tune> JN24GB PONT DU GARD 30"
+out=$(./cwd -T 120000 tests/real/cw_f5zvj.wav 2>&1)
+expect "cwd: real recording F5ZVJ (a carrier between CALL and LOC)" "$out" " 784 CW  : F5ZVJ JN24GB$"
 out=$(./cwd -a -T 120000 tests/real/carrier_772.wav 2>&1)
 if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: a carrier alone, nothing"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: a carrier alone, nothing"; fi
 

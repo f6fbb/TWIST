@@ -10,6 +10,17 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.7] - 2026-12-19
+
+A test version (not published as a Release).
+
+### CW of beacons
+- A carrier between the callsign and the locator ("VVV BEACON F5ZVJ
+  <tune> JN24GB PONT DU GARD 30", F5ZVJ off the air) no longer hides
+  the pair: the locator after a carrier that follows the callsign is
+  taken (each word then checked on its own).
+- A new real recording in the tests (F5ZVJ, FSK).
+
 ## [1.1.0-beta.6] - 2026-12-19
 
 A test version (not published as a Release).
