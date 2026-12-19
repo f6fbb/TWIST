@@ -33,7 +33,9 @@ struct cwl_decoder {
              /* the copies of CALL LOC read by the fast passes, kept (their
               * results, not the audio): the reconstruction votes on them */
              struct { double t, t1; char cl[CW_TEXT_LEN]; int clean; } log[64];
-             int nlog; } z[4];
+             int nlog;
+             char deep[CW_TEXT_LEN];  /* the last deep decode's sure CALL LOC ("" if none) */
+           } z[4];
     int    nz;
     long long total;            /* samples kept since the start (at fs) */
     cwl_live_t live;            /* the last decode's reading, for display */
@@ -249,7 +251,7 @@ TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s, twl_spot_t *spot
     if (zi == d->nz) {                          /* a new zone: decoded deep at once */
         if (d->nz < 4) d->nz++; else { memmove(d->z, d->z + 1, 3 * sizeof d->z[0]); zi = 3; }
         d->z[zi].fc = s->f_center; d->z[zi].fresh = d->count; d->z[zi].c_snr = d->z[zi].c_freq = 0;
-        d->z[zi].nlog = 0;
+        d->z[zi].nlog = 0; d->z[zi].deep[0] = 0;
     }
     /* the copies of this pass into those kept: times from the start
      * (s); a copy read again (the same time, 1 s) takes the new reading
@@ -290,7 +292,15 @@ TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s, twl_spot_t *spot
     if (rc == 0 && d->count >= 60L * d->fs && d->z[zi].fresh >= 30L * d->fs) {
         rc = cw_analyse(a, d->count, d->fs, s->f_center, s->tol, r, NULL);
         d->z[zi].fresh = 0;
-        if (rc == 0) { d->z[zi].c_snr = r->ncarriers > 0 ? r->snr : 0; d->z[zi].c_freq = r->ncarriers > 0 ? r->freq : 0; }
+        if (rc == 0) {
+            d->z[zi].c_snr = r->ncarriers > 0 ? r->snr : 0; d->z[zi].c_freq = r->ncarriers > 0 ? r->freq : 0;
+            /* sure in two deep decodes in a row (30 s apart), as said
+             * twice: near the limit a decode can come out sure and wrong
+             * once (Z read ME), not twice */
+            int again = r->fixed_ok && !strcmp(r->fixed, d->z[zi].deep);
+            snprintf(d->z[zi].deep, CW_TEXT_LEN, "%s", r->fixed_ok ? r->fixed : "");
+            if (r->fixed_ok && !again) r->fixed_ok = 0;
+        }
     }
     free(a);
     if (rc < 0) { free(r); free(rf); snprintf(d->err, sizeof d->err, "out of memory"); return -1; }

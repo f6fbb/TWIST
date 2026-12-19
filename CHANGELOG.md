@@ -10,6 +10,26 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.8] - 2026-12-19
+
+A test version (not published as a Release).
+
+### CW of beacons
+- A false decode off the air: F5ZZO JN12AX, weak (-9 dB) with short dots,
+  was given sure as "F5ZZO ON12AX" (the J's dot lost). Now:
+  - the deep decoding's CALL LOC is given when sure in two decodes in a
+    row (30 s apart): near the limit a decode could come out sure and
+    wrong once (a Z read ME, seen in simulations), never twice;
+  - the period's result is refused when its copies find it doubtful
+    (margin under the threshold, was half of it);
+  - the level of the elements is fitted per cycle (keyers that shorten
+    their dots: 0.7 or 0.5 of the carrier's).
+- A carrier found inside a stretch taken as keyed (weak signals: the CW
+  before it, dense, taken in with it): kept, the CW given back.
+- The fast reading, for a weaker signal (under 18 dB over the noise in
+  its window): windows of 0.7 unit (a dot's), glitches up to 0.4 unit.
+- New real recording in the tests (F5ZZO weak: nothing wrong given).
+
 ## [1.1.0-beta.7] - 2026-12-19
 
 A test version (not published as a Release).

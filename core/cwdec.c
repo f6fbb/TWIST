@@ -1295,15 +1295,33 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
             /* (the level followed along, closely - 3 units either side, where
              * keyed CW always has an element: a carrier in a fade stays one) */
             double Gl = 0;
-            int mu = (int)((tu[i].t1 - tu[i].t0 - 0.6) / bu);
+            int mu = (int)((tu[i].t1 - tu[i].t0 - 0.6) / bu), sa = 0, sb = 0;
             double *lu = mu > 0 ? malloc(mu * sizeof *lu) : NULL;
             if (lu) {
                 llr_follow(&b, tu[i].t0 + 0.3, bu, mu, Am, N0, lu, 3.5 * bu);
                 for (int j = 0; j < mu; j++) { double l = lu[j]; Gl += log(2) - (l < -30 ? -l : log1p(exp(-l))); }
+                /* keyed: the carrier may still be in it, the CW before it
+                 * taken in with it (weak signals: dense CW near the
+                 * carrier's level). Its longest stretch steady on (5 %
+                 * of its units "off" at most) */
+                if (Gl <= 0)
+                    for (int x = 0, y = 0, off = 0; y < mu; y++) {
+                        off += lu[y] < 0;
+                        while (off * 20 > y - x + 1) off -= lu[x++] < 0;
+                        if (y + 1 - x > sb - sa) { sa = x; sb = y + 1; }
+                    }
                 free(lu);
             }
             else Gl = 1;
             if (Gl > 0) tu[k++] = tu[i];
+            else if ((sb - sa) * bu >= 3.0) {
+                double t0 = tu[i].t0 + 0.3 + sa * bu, t1 = tu[i].t0 + 0.3 + sb * bu, B = 0.5, nB = B * fs, a = 0; int kk = 0;
+                for (double t = t0; t + B <= t1; t += B) { a += bb_energy(&b, t, t + B) - N0 * nB; kk++; }
+                V("carrier %.2f - %.2f: keyed; its carrier %.2f - %.2f\n", tu[i].t0, tu[i].t1, t0, t1);
+                tu[i].t0 = t0; tu[i].t1 = t1;
+                if (kk && a > 0) tu[i].A = a / kk / (nB * nB);
+                tu[k++] = tu[i];
+            }
             else V("carrier %.2f - %.2f: keyed, CW and not a carrier\n", tu[i].t0, tu[i].t1);
         }
         nt = k;
@@ -1323,6 +1341,21 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
             if (v > bv) { bv = v; best = ph; }
         }
         sg[s].ph = best;
+        /* the level of the elements, against the carrier's: keyers that
+         * shorten their dots and dashes (0.6 to 0.7 unit on, seen) give
+         * each "on" unit less than the carrier's energy; taken at the
+         * carrier's, a short dot on a weak signal reads "off" (J read O).
+         * The level that explains the cycle best: 1, 0.7 or 0.5 of it */
+        {
+            double A0 = sg[s].A, bs = bv, bk = 1;
+            for (double k = 0.7; k > 0.45; k -= 0.2) {
+                sg[s].A = A0 * k;
+                double v = seg_loglik(&b, &sg[s], bu, best, N0);
+                if (v > bs) { bs = v; bk = k; }
+            }
+            sg[s].A = A0 * bk;
+            if (bk < 1) V("segment %.1f: its elements at %.1f of the carrier's level\n", sg[s].t0, bk);
+        }
         int m = (int)((sg[s].t1 - sg[s].t0 - best) / bu);
         if (m < 1) m = 1;
         sg[s].l = malloc(m * sizeof(double)); sg[s].n = m;
@@ -1439,8 +1472,9 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
     if (gok && cand_ok == 0) { V("period: not confirmed by its copies\n"); gok = 0; }
     /* the same text from its copies, but doubtful there: the period's
      * certainty is not shared - refused (a Z read as ME, sure at the
-     * period, doubtful from the copies) */
-    if (gok && cand_ok == 1 && wmm >= 0 && wmm < M_MIN / 2) { V("period: doubtful from its copies (margin %.1f)\n", wmm); gok = 0; }
+     * period, doubtful from the copies: margin under M_MIN - decoded
+     * every 30 s, a margin just above it at the period came out wrong) */
+    if (gok && cand_ok == 1 && wmm >= 0 && wmm < M_MIN) { V("period: doubtful from its copies (margin %.1f)\n", wmm); gok = 0; }
     /* each cycle alone: the same CALL LOC, every character sure, in two
      * cycles or more is enough - two independent decodes do not agree by
      * chance. Good signals from keyers whose timing is not exact (their
@@ -1679,10 +1713,19 @@ int cw_fast(const float *x, long n, int fs, double fc, double tol, cw_result_t *
     u = fast_unit(rn, nr);
     V("fast: tone %.2f Hz, unit %.1f ms\n", f, 1000 * u);
     if (u <= 0) goto out;
-    double w = fmax(0.015, 0.4 * u);
+    /* windows of 0.4 unit; a weaker signal (under 18 dB over the noise
+     * there): 0.7 unit, about a dot (the most energy of a dot for the
+     * noise let in), glitches up to 0.4 unit merged */
+    double wk = 0.4, gk = 0.3;
+    double w = fmax(0.015, wk * u);
     nr = fast_runs(&b, N0, w, rn, max, &lvl);
     if (nr < 0) { rc = -1; goto out; }
-    nr = fast_merge(rn, nr, 0.3 * u);
+    if (lvl < 63) {
+        wk = 0.7; gk = 0.4; w = fmax(0.015, wk * u);
+        nr = fast_runs(&b, N0, w, rn, max, &lvl);
+        if (nr < 0) { rc = -1; goto out; }
+    }
+    nr = fast_merge(rn, nr, gk * u);
     double u2 = fast_unit(rn, nr);
     if (u2 > 0) u = u2;
     V("fast: unit %.1f ms (%.1f wpm), level %.1f dB over the noise in %.0f ms\n", 1000 * u, 1.2 / u, 10 * log10(lvl + 1e-9), 1000 * w);

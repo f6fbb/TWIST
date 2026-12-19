@@ -158,7 +158,7 @@ public class SettingsTests
         vm.Profile = "2 m";
         Assert.Null(vm.NewProfile("2 m bis", copyCurrent: true, memories: true));
         Assert.Equal(1, vm.CurrentMemoryCount);
-        Assert.Equal(1, cfg.Profiles.First(x => x.Name == "2 m").Memories.Count);     // the original untouched
+        Assert.Single(cfg.Profiles.First(x => x.Name == "2 m").Memories);     // the original untouched
     }
 
     [Fact]

@@ -191,6 +191,11 @@ expect "cwd: real recording F1ZXK (short carriers)" "$out" " 804 CW  : F1ZXK JN1
 # callsign and the locator: "VVV BEACON F5ZVJ <tune> JN24GB PONT DU GARD 30"
 out=$(./cwd -T 120000 tests/real/cw_f5zvj.wav 2>&1)
 expect "cwd: real recording F5ZVJ (a carrier between CALL and LOC)" "$out" " 784 CW  : F5ZVJ JN24GB$"
+# F5ZZO (144.491 MHz, 2026-12-19), weak (-9 dB), dots and dashes short:
+# "F5ZZO JN12AX" was given sure as "F5ZZO ON12AX" (the J's dot lost);
+# now nothing sure - and never another callsign or locator
+out=$(./cwd -T 120000 tests/real/cw_f5zzo_weak.wav 2>&1)
+if printf '%s\n' "$out" | grep " CW  : " | grep -qv "F5ZZO JN12AX"; then bad "cwd: weak F5ZZO, nothing wrong"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: weak F5ZZO, nothing wrong"; fi
 out=$(./cwd -a -T 120000 tests/real/carrier_772.wav 2>&1)
 if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: a carrier alone, nothing"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: a carrier alone, nothing"; fi
 

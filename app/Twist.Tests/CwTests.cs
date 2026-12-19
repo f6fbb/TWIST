@@ -77,8 +77,10 @@ public class CwTests
         Assert.Equal(800, s.FCenter);
     }
 
-    // through the binding: pushed in 3 s blocks at 48 kHz, the beacon's
-    // CALL LOC from 6 cycles at -12 dB, its time that of its last copy
+    // through the binding: pushed in 10 s blocks at 48 kHz and decoded
+    // after each, as the application does (the deep decoding wants the same
+    // CALL LOC sure twice in a row); the beacon's CALL LOC from 6 cycles at
+    // -12 dB, its time that of its last copy
     [Fact]
     public void Decoder_finds_the_beacon()
     {
@@ -86,20 +88,28 @@ public class CwTests
         var on = Keying(6, _ => "F5ZZO JN03XX");
         var x = Audio(on, fs, 800, -12);
         using var d = new CwDecoder();
-        for (int i = 0; i < x.Length; i += 3 * fs)
+        var spots = Array.Empty<TwlSpot>();
+        var texts = Array.Empty<CwText>();
+        var found = new List<TwlSpot>();
+        bool textOk = false;
+        for (int i = 0; i < x.Length; i += 10 * fs)
         {
-            int n = Math.Min(3 * fs, x.Length - i);
+            int n = Math.Min(10 * fs, x.Length - i);
             d.Push(x[i..(i + n)], n, fs);
+            (spots, texts) = d.Decode(CwDecoder.DefaultSettings());
+            if (spots.Length > 0) found.Add(spots[0]);
+            textOk |= texts.Any(t => t.Kind == 0 && t.Ok == 1 && t.Text == "F5ZZO JN03XX");
         }
         Assert.InRange(d.Held, x.Length / (double)fs - 0.5, x.Length / (double)fs + 0.5);
-        var (spots, texts) = d.Decode(CwDecoder.DefaultSettings());
-        var p = Assert.Single(spots);
+        Assert.NotEmpty(found);
+        Assert.All(found, f => Assert.Equal("F5ZZO", f.Call));
+        var p = found[^1];
         Assert.Equal("F5ZZO", p.Call);
         Assert.Equal("JN03XX", p.Loc);
         Assert.Equal(TwlProto.Cw, p.Proto);
         Assert.InRange(p.Freq, 798, 802);
         Assert.InRange(p.Snr, -14, -10);
-        Assert.Contains(texts, t => t.Kind == 0 && t.Ok == 1 && t.Text == "F5ZZO JN03XX");
+        Assert.True(textOk);
         // the last copy of the last cycle: its start
         Assert.InRange(p.Start, 0, x.Length / (double)fs);
     }
