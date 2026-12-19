@@ -342,7 +342,9 @@ The decoder ([`core/cwdec.c`](../core/cwdec.c)):
    or letters spaced more (4, 5 units: then allowed, and the templates
    built with the spacing seen);
 4. each unit integrated coherently and turned into a log-likelihood
-   ratio on/off; then a check that it is Morse at all: each cycle's own
+   ratio on/off - on strong signals with the level followed along the
+   cycle (in a fade, QSB, a unit is "unknown", not "off": one faded copy
+   no longer outweighs the good ones); then a check that it is Morse at all: each cycle's own
    decode must explain its units but for what noise gives at the
    carrier's level - a digital OOK frame (TWIST, OPERA: chips of 0.128 s,
    ON for 1 or 2 chips, where a Morse ON lasts 1 or 3 units) read as

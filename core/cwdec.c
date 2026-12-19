@@ -341,9 +341,43 @@ static double unit_llr(const bb_t *b, double t, double u, double A, double N0)
     return log_i0(2 * sqrt(mu * S) / nn) - mu / nn;
 }
 
+/* the llr of m units from t, the level followed along: fading (QSB,
+ * aircraft) takes elements down for a second or two, and an llr made
+ * with the carrier's level then says "surely off" where the ear only
+ * hears "too weak to tell" - the copies summed, one faded copy outweighs
+ * the good ones (I read E, F read N). The level of each unit: the
+ * strongest units around it (85th percentile within +-win - 1.2 s: a
+ * dash or two always there) less the noise, never above the carrier's; in a deep
+ * fade the llr goes to 0, unknown. Strong signals only. */
+static int cmp_s(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
+static void llr_follow(const bb_t *b, double t0, double u, int m, double A, double N0, double *l, double win)
+{
+    double mm = u * b->fs, *S = A * mm / N0 >= 20 ? malloc(m * sizeof *S) : NULL, w[64];
+    /* (a weak signal - a unit under 13 dB over the noise - its level
+     * along not measurable unit by unit: the carrier's) */
+    if (!S) { for (int i = 0; i < m; i++) l[i] = unit_llr(b, t0 + i * u, u, A, N0); return; }
+    for (int i = 0; i < m; i++) S[i] = bb_energy(b, t0 + i * u, t0 + (i + 1) * u);
+    int W = (int)(win / u + 0.5);
+    if (W > 31) W = 31;
+    if (W < 3) W = 3;
+    for (int i = 0; i < m; i++) {
+        int a = i - W < 0 ? 0 : i - W, z = i + W >= m ? m - 1 : i + W, n = 0;
+        for (int j = a; j <= z; j++) w[n++] = S[j];
+        qsort(w, n, sizeof *w, cmp_s);
+        double Al = (w[(int)(0.85 * (n - 1))] - N0 * mm) / (mm * mm);
+        if (Al > A) Al = A;
+        if (Al < 0.02 * A) Al = 0.02 * A;
+        double mu = Al * mm * mm, nn = N0 * mm;
+        l[i] = log_i0(2 * sqrt(mu * S[i]) / nn) - mu / nn;
+    }
+    free(S);
+}
+
 /* the CW of a cycle: from the end of a carrier to the start of the next */
-typedef struct { double t0, t1, A; double *l; int n; int anch; double ph; int open; } seg_t;
-/* anch: starts at a carrier's end; open: no carrier after it yet (the
+typedef struct { double t0, t1, A; double *l; int n; int anch; double ph; int open; int nomorse; } seg_t;
+/* nomorse: its own decode far from what Morse explains (a digital frame,
+ * a cycle cut): no words read from it.
+ * anch: starts at a carrier's end; open: no carrier after it yet (the
  * cycle in progress, or the end of the audio) */
 
 /* after each carrier up to the next (the last: up to 70 s after; the
@@ -351,11 +385,11 @@ typedef struct { double t0, t1, A; double *l; int n; int anch; double ph; int op
 static int make_segments(const tune_t *tu, int nt, double dur, seg_t *sg)
 {
     int ns = 0;
-    if (nt > 0 && tu[0].t0 >= 3.5) { sg[ns] = (seg_t){0.25, tu[0].t0, tu[0].A, NULL, 0, 0, 0, 0}; ns++; }
+    if (nt > 0 && tu[0].t0 >= 3.5) { sg[ns] = (seg_t){0.25, tu[0].t0, tu[0].A, NULL, 0, 0, 0, 0, 0}; ns++; }
     for (int i = 0; i < nt && ns < MAXSEG; i++) {
         double t0 = tu[i].t1, t1 = i + 1 < nt ? tu[i + 1].t0 : fmin(tu[i].t1 + 70, dur);
         if (t1 - t0 < 3) continue;
-        sg[ns] = (seg_t){t0, t1, tu[i].A, NULL, 0, 1, 0, i + 1 >= nt}; ns++;
+        sg[ns] = (seg_t){t0, t1, tu[i].A, NULL, 0, 1, 0, i + 1 >= nt, 0}; ns++;
     }
     return ns;
 }
@@ -457,7 +491,9 @@ static double find_unit(const bb_t *b, const seg_t *sg, int ns, double N0, FILE 
 /* ---------------- 6. decoding with the syntax of a beacon ----------------
  * dynamic programming over the units, the text following the automaton
  *     [words] CALL LOC [words]
- * CALL: (L|LL|DL|LD) D L{1,4} [/X{1,3}]   (L letter, D digit, X either)
+ * CALL: (L|LL|DL|LD) D L{2,4} [/X{1,3}]   (L letter, D digit, X either;
+ *       a suffix of one letter - special event stations - not a beacon's:
+ *       left out, "F1Z" was a cut F1ZSA)
  * LOC:  [A-R]{2} D D [[A-X]{2}]
  * The other words are free (telemetry, "DE", "VVV"...). */
 enum { G_B, G_F, G_P1, G_PD, G_P2, G_N0, G_S1, G_S2, G_S3, G_S4, G_X0, G_X1, G_X2, G_X3,
@@ -499,8 +535,8 @@ static int g_next(int mode, int st, int s, int *nx)
     case G_N0: if (L) nx[k++] = G_S1; break;
     case G_S1: case G_S2: case G_S3: case G_S4:
         if (L && st != G_S4) nx[k++] = st + 1;
-        if (s == 36) nx[k++] = G_X0;
-        if (sp) nx[k++] = G_L0;
+        if (s == 36 && st != G_S1) nx[k++] = G_X0;
+        if (sp && st != G_S1) nx[k++] = G_L0;
         break;
     case G_X0: if (A) nx[k++] = G_X1; break;
     case G_X1: case G_X2: case G_X3:
@@ -740,7 +776,7 @@ static int is_callsign(const char *w)
         }
         memcpy(set, nxt, sizeof set);
     }
-    for (int st = G_S1; st <= G_X3; st++) if (set[st] && st != G_X0) return 1;
+    for (int st = G_S2; st <= G_X3; st++) if (set[st] && st != G_X0) return 1;
     return 0;
 }
 
@@ -935,7 +971,8 @@ static int wordwise(seg_t *sg, int ns, const char *cand, const gapstat_t *g0, in
     int (*pos)[16] = malloc(sizeof(int[16]) * ns), *npos = calloc(ns, sizeof *npos);
     if (!pos || !npos) { free(pos); free(npos); return 0; }
     /* (one more turn than the passes: the copies of the last text found) */
-    for (int it = 0, changed = 1; it < 5 && changed; it++) {
+    int changed = 1;
+    for (int it = 0; it < 5 && changed; it++) {
         m = text_pattern(cl, b, sizeof b, spc); M = pre + m + post;
         free(G); free(Fc);
         G = calloc(M, sizeof *G); Fc = calloc((size_t)ns * M, sizeof *Fc);
@@ -954,7 +991,7 @@ static int wordwise(seg_t *sg, int ns, const char *cand, const gapstat_t *g0, in
         }
         if (it == 4) break;                                     /* (the copies of the last text) */
         char t2[TXT], cl2[TXT];
-        if (decode_syntax(MODE_ANY | vm, G, M, t2, sizeof t2, NULL, NULL) < -1e299 || !extract_cl(t2, cl2, TXT)) break;
+        if (decode_syntax(MODE_ANY | vm, G, M, t2, sizeof t2, NULL, NULL) < -1e299 || !extract_cl(t2, cl2, TXT)) { changed = 0; break; }
         V("pass %d: \"%s\" (%d cycles) -> \"%s\"\n", it, cl, ncyc, cl2);
         if (it == 0 && from_cand && ncyc > 0) *cand_ok = !strcmp(cl2, cl);
         changed = strcmp(cl2, cl) != 0;
@@ -980,6 +1017,9 @@ static int wordwise(seg_t *sg, int ns, const char *cand, const gapstat_t *g0, in
     int nz = 0;
     double Z = ncyc >= 2 ? agreement(MODE_ANY | vm, G, Fc, npos, ns, M, 0, &nz) : 0;
     int wok = t[0] && mm >= M_MIN && nz && Z >= Z_MIN;
+    /* the passes going round (F1ZSA, JZ3SA, F1ZSA...): the copies do not
+     * settle on one text - not sure */
+    if (wok && changed) { V("word by word: the passes do not settle - not sure\n"); wok = 0; }
     if (ncyc >= 2) *wmm = mm;
     /* the message starts after the carrier: in the cycles after one,
      * nothing sure before the first copy. Copies found in the middle of
@@ -1044,7 +1084,7 @@ static int wordwise(seg_t *sg, int ns, const char *cand, const gapstat_t *g0, in
      * would be read as more words) */
     int tmax = (int)(10 / bu);
     for (int s = 0; s < ns && wok && r->ntext < CW_MAX_TEXTS; s++) {     /* (only after sure fixed words) */
-        if (!npos[s] || (sg[s].open && npos[s] < 2)) continue;
+        if (!npos[s] || (sg[s].open && npos[s] < 2) || sg[s].nomorse) continue;
         /* the copies whose words are complete: in a cycle in progress the
          * last one may be cut by the end of the audio (shorter than the
          * others' words): left out */
@@ -1093,7 +1133,8 @@ static double unit_score(const bb_t *b, const seg_t *sg, int ns, double u, doubl
         double *l = malloc(m * sizeof *l);
         if (!l) return -1e300;
         double z = 0;
-        for (int i = 0; i < m; i++) { l[i] = unit_llr(b, sg[s].t0 + best + i * u, u, sg[s].A, N0); z -= l[i] / 2; }
+        llr_follow(b, sg[s].t0 + best, u, m, sg[s].A, N0, l, 1.2);
+        for (int i = 0; i < m; i++) z -= l[i] / 2;
         double sc = decode_syntax(MODE_FREE | MODE_VAR, l, m, t, sizeof t, NULL, NULL);
         if (sc > -1e299) { tot += sc - z; dur += m * u; }
         free(l);
@@ -1227,11 +1268,17 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
         double Am = As[nt / 2];
         int k = 0;
         for (int i = 0; i < nt; i++) {
+            /* (the level followed along, closely - 3 units either side, where
+             * keyed CW always has an element: a carrier in a fade stays one) */
             double Gl = 0;
-            for (double t = tu[i].t0 + 0.3; t + bu <= tu[i].t1 - 0.3; t += bu) {
-                double l = unit_llr(&b, t, bu, Am, N0);
-                Gl += log(2) - (l < -30 ? -l : log1p(exp(-l)));
+            int mu = (int)((tu[i].t1 - tu[i].t0 - 0.6) / bu);
+            double *lu = mu > 0 ? malloc(mu * sizeof *lu) : NULL;
+            if (lu) {
+                llr_follow(&b, tu[i].t0 + 0.3, bu, mu, Am, N0, lu, 3.5 * bu);
+                for (int j = 0; j < mu; j++) { double l = lu[j]; Gl += log(2) - (l < -30 ? -l : log1p(exp(-l))); }
+                free(lu);
             }
+            else Gl = 1;
             if (Gl > 0) tu[k++] = tu[i];
             else V("carrier %.2f - %.2f: keyed, CW and not a carrier\n", tu[i].t0, tu[i].t1);
         }
@@ -1256,7 +1303,7 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
         if (m < 1) m = 1;
         sg[s].l = malloc(m * sizeof(double)); sg[s].n = m;
         if (!sg[s].l) { rc = -1; goto out; }
-        for (int i = 0; i < m; i++) sg[s].l[i] = unit_llr(&b, sg[s].t0 + best + i * bu, bu, sg[s].A, N0);
+        llr_follow(&b, sg[s].t0 + best, bu, m, sg[s].A, N0, sg[s].l, 1.2);
         /* after a carrier: its end found a little early leaves a unit or
          * two of it at the start (read as a dot, and the cycles aligned
          * wrong): skipped, up to 0.4 s */
@@ -1285,7 +1332,7 @@ int cw_analyse(const float *x, long n, int fs, double fc, double tol, cw_result_
                 if (on >= 20) {
                     double frac, z = morse_fit(sg[s].l, sg[s].n, bits, sg[s].A, N0, m, &frac);
                     int no = z > 6 && frac > 0.03;
-                    tested++; bad += no;
+                    tested++; bad += no; sg[s].nomorse = no;
                     V("cycle %.1f: Morse explains it but %.1f %% (%.1f sd of noise)%s\n", sg[s].t0, 100 * frac, z, no ? ": not Morse" : "");
                 }
             }

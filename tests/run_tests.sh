@@ -174,6 +174,12 @@ out=$(./cwd -f 800 -a -T 120000 tests/real/opera_f5zal.wav 2>&1)
 if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: real OPERA F5ZAL is not CW"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: real OPERA F5ZAL is not CW"; fi
 out=$(./operad -f 800 -T 120000 tests/real/opera_f5zal.wav 2>&1)
 expect "operad: real recording F5ZAL" "$out" "OPERA 05 : F5ZAL"
+# F1ZSA again (144.4865 MHz, 2026-12-19, two recordings joined, 173 s), at 1502 Hz with fast QSB:
+# elements gone for a second or two - read "F1ZSA EN95VO", "N1ZSA" before
+# the level was followed along. Only the right text, or nothing
+out=$(./cwd -f 1500 -t 200 -a -T 120000 tests/real/cw_f1zsa_qsb.wav 2>&1)
+expect "cwd: real recording F1ZSA with QSB" "$out" " 1502 CW  : F1ZSA IN95VO$"
+if printf '%s\n' "$out" | grep " CW  : " | grep -qv "F1ZSA IN95VO"; then bad "cwd: F1ZSA with QSB, no other call"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: F1ZSA with QSB, no other call"; fi
 out=$(./cwd -a -T 120000 tests/real/carrier_772.wav 2>&1)
 if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: a carrier alone, nothing"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: a carrier alone, nothing"; fi
 

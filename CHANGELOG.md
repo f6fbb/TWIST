@@ -10,6 +10,24 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.2] - 2026-12-19
+
+A test version (not published as a Release).
+
+### CW of beacons
+- Fading (QSB, fast, deep): the decoder took an element gone in a fade
+  for a sure silence, and one faded copy of the message outweighed the
+  good ones - F1ZSA IN95VO was given as "F1Z IN95EI", "F1ZSA EN95VO",
+  "N1ZSA" (off the air, 144.4865 MHz). The level is now followed along
+  the cycle (strong signals): in a fade a unit is "unknown", no longer
+  "off". The check that a carrier is not keyed CW follows it too (a
+  fading carrier stays a carrier).
+- Not sure, and no longer given: a result whose decoding passes do not
+  settle on one text (F1ZSA, JZ3SA, F1ZSA...); words read in a cycle
+  found not Morse; a callsign with a one-letter suffix (F1Z: special
+  event stations, not beacons).
+- A new real recording in the tests (F1ZSA with QSB).
+
 ## [1.1.0-beta.1] - 2026-12-18
 
 A test version (not published as a Release): the CW of beacons.
