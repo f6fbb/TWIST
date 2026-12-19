@@ -10,6 +10,19 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.9] - 2026-12-19
+
+A test version (not published as a Release).
+
+### Radio
+- Windows: a serial port typed as its number ("3") is COM3 - rigctld
+  opened nothing and the radio "did not answer" (an IC-9700 tester).
+- "La radio ne répond pas" says what was asked (port, speed, model) and
+  the usual reasons (the CI-V port, its speed, another program holding
+  it).
+- No more "unobserved task" in the error log after a rigctld connection
+  timed out.
+
 ## [1.1.0-beta.8] - 2026-12-19
 
 A test version (not published as a Release).

@@ -651,14 +651,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         p.Radio.Rig = Hamlib.Models().FirstOrDefault(x => x.Number == p.Radio.RigModel)?.ToString().Replace($" ({p.Radio.RigModel})", "") ?? "";
         if (CatMode == 1 && p.Radio.RigModel <= 0) _bad ??= (2, L.T("Transceiver : choisir un modèle dans la liste Hamlib"));
         if (CatMode == 1 && Port.Trim() == "") _bad ??= (2, L.T("Port série du CAT à renseigner"));
-        p.Radio.Port = Port.Trim();
+        p.Radio.Port = Rig.SerialName(Port);
         p.Radio.Baud = (int)Get(Baud, 300, 1000000, 2, L.T("Vitesse du port"));
         p.Radio.NetHost = NetHost.Trim() == "" ? "127.0.0.1" : NetHost.Trim();
         p.Radio.NetPort = (int)Get(NetPort, 1, 65535, 2, L.T("Port de rigctld"));
         p.Radio.DataPtt = DataPtt;
         p.Radio.TxDelaySeconds = Get(TxDelay, 0, 2, 2, L.T("Avance du PTT"));
         p.Radio.Ptt = PttNames[Math.Clamp(PttMethod, 0, 3)];
-        p.Radio.PttPort = PttPort.Trim();
+        p.Radio.PttPort = Rig.SerialName(PttPort);
         p.Radio.FreqFromCat = FreqSource == 0 && CatMode != 0;
         if (p.Radio.Ptt == "CAT" && CatMode == 0) _bad ??= (2, L.T("PTT par CAT : choisir d'abord une liaison CAT (Hamlib)"));
         if ((p.Radio.Ptt == "DTR" || p.Radio.Ptt == "RTS") && CatMode != 1 && p.Radio.PttPort == "")

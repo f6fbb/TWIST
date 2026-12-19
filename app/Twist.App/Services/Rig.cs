@@ -118,18 +118,28 @@ public sealed class Rig : IDisposable
     }
 
     bool CatPtt => _s.Ptt == "CAT" || ((_s.Ptt == "DTR" || _s.Ptt == "RTS") && _s.Cat == "hamlib" && SamePort);
-    bool SamePort => string.Equals(_s.PttPort.Trim(), _s.Port.Trim(), StringComparison.OrdinalIgnoreCase) || _s.PttPort.Trim() == "";
+    bool SamePort => string.Equals(SerialName(_s.PttPort), SerialName(_s.Port), StringComparison.OrdinalIgnoreCase) || _s.PttPort.Trim() == "";
     bool SerialPtt => (_s.Ptt == "DTR" || _s.Ptt == "RTS") && !CatPtt;
+
+    // a serial port as typed: on Windows "3" is COM3 (rigctld wants the
+    // name; "3" opens nothing and the radio "does not answer")
+    public static string SerialName(string port)
+    {
+        var p = (port ?? "").Trim();
+        if (OperatingSystem.IsWindows() && p.Length > 0 && p.All(char.IsDigit)) return "COM" + p;
+        if (OperatingSystem.IsWindows() && p.StartsWith("com", StringComparison.OrdinalIgnoreCase)) return "COM" + p[3..];
+        return p;
+    }
 
     // rigctld's arguments for the settings
     public static string DaemonArgs(RadioSettings s, int tcpPort)
     {
         var a = new List<string> { "-m", s.RigModel.ToString(CultureInfo.InvariantCulture) };
-        if (s.Port.Trim() != "") { a.Add("-r"); a.Add(s.Port.Trim()); }
+        if (s.Port.Trim() != "") { a.Add("-r"); a.Add(SerialName(s.Port)); }
         if (s.Baud > 0) { a.Add("-s"); a.Add(s.Baud.ToString(CultureInfo.InvariantCulture)); }
         a.Add("-t"); a.Add(tcpPort.ToString(CultureInfo.InvariantCulture));
         a.Add("-T"); a.Add("127.0.0.1");
-        bool same = string.Equals(s.PttPort.Trim(), s.Port.Trim(), StringComparison.OrdinalIgnoreCase) || s.PttPort.Trim() == "";
+        bool same = string.Equals(SerialName(s.PttPort), SerialName(s.Port), StringComparison.OrdinalIgnoreCase) || s.PttPort.Trim() == "";
         if (s.Ptt == "CAT") { a.Add("-P"); a.Add("RIG"); }
         else if ((s.Ptt == "DTR" || s.Ptt == "RTS") && same) { a.Add("-P"); a.Add(s.Ptt); }
         return string.Join(' ', a.Select(x => x.Contains(' ') ? "\"" + x + "\"" : x));
@@ -158,13 +168,21 @@ public sealed class Rig : IDisposable
         if (SerialPtt)
         {
             if (_s.PttPort.Trim() == "") throw new InvalidOperationException(L.F("port série du PTT {0} à choisir", _s.Ptt));
-            _serial = new SerialPort(_s.PttPort.Trim()) { DtrEnable = false, RtsEnable = false };
+            _serial = new SerialPort(SerialName(_s.PttPort)) { DtrEnable = false, RtsEnable = false };
             _serial.Open();
         }
         if (_tcp is not null)
         {
             Poll();                                     // a first answer, or the reason
-            if (!Connected) throw new InvalidOperationException(L.T("la radio ne répond pas") + DaemonTail());
+            if (!Connected)
+            {
+                // the usual reasons, with what was asked
+                string hint = _s.Cat == "hamlib"
+                    ? L.F(" ({0}, {1} bauds, modèle {2} : le port du CAT - CI-V - et sa vitesse comme réglés dans la radio ; aucun autre programme, WSJT-X…, ne doit tenir ce port)",
+                          SerialName(_s.Port), _s.Baud, _s.RigModel)
+                    : "";
+                throw new InvalidOperationException(L.T("la radio ne répond pas") + hint + DaemonTail());
+            }
             _run = true;
             _poll = new Thread(PollLoop) { IsBackground = true, Name = "TWIST rig" };
             _poll.Start();
@@ -191,7 +209,15 @@ public sealed class Rig : IDisposable
             try
             {
                 var c = new TcpClient { NoDelay = true, ReceiveTimeout = 1500, SendTimeout = 1500 };
-                if (!c.ConnectAsync(host, port).Wait(1000)) { c.Dispose(); throw new TimeoutException(L.T("délai dépassé")); }
+                var task = c.ConnectAsync(host, port);
+                if (!task.Wait(1000))
+                {
+                    // (its failure, once the socket is closed, observed: no
+                    // "unobserved task" in the error log)
+                    task.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                    c.Dispose();
+                    throw new TimeoutException(L.T("délai dépassé"));
+                }
                 _tcp = c;
                 var ns = c.GetStream();
                 _rd = new StreamReader(ns, Encoding.ASCII);
