@@ -42,6 +42,8 @@ License: GPL-3+ (/usr/share/common-licenses/GPL-3)
 The OPERA classic coding chain comes from the GPL sources of F4GCB and
 7L1RLL; the PI4 decoder after JT4 of WSJT-X (K1JT): see CREDITS.md in the
 sources. The .NET runtime included is MIT licensed (Microsoft).
+The CW network's weights in libcw.so are DeepCW's (e04, MIT licence):
+/opt/twist-console/LICENSE-DeepCW.txt.
 COPY
 cp docs/TWIST-Console-Guide-utilisateur.pdf "$pkg/usr/share/doc/twist-console/"
 

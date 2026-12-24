@@ -121,6 +121,8 @@ jobs:
           test -f "$HOME/.local/share/applications/twist-console.desktop"
           "$app/outils/operad" -T 120000 tests/real/f5zzo.wav | tee operad.log
           grep -q "F5ZZO" operad.log
+          "$app/outils/cwd" -T 120000 tests/real/cw_f5zzo_weak.wav | tee cwd.log
+          grep -q "CW  : F5ZZO JN12AX" cwd.log
           # the window open for 25 s: timeout ends it (124); any other end
           # is a failure, the log tells why
           rc=0; timeout 25 xvfb-run -a "$HOME/.local/bin/twist-console" > app.log 2>&1 || rc=$?
@@ -464,6 +466,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Error "installed twistd does not run"; exit 1 }
           & "$dir\outils\cwd.exe" -v
           if ($LASTEXITCODE -ne 0) { Write-Error "installed cwd does not run"; exit 1 }
+          # the CW network (DeepCW, in C) built by MSVC: a weak beacon only it reads
+          & "$dir\outils\cwd.exe" -T 120000 tests/real/cw_f5zzo_weak.wav | Tee-Object -FilePath instcw.txt
+          if (-not (Select-String -Path instcw.txt -Pattern "CW  : F5ZZO JN12AX")) { Write-Error "installed cwd: F5ZZO JN12AX not read"; exit 1 }
           # installed again without OPERA, PI4 nor CW: their library and decoder removed, TWIST kept
           Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /DIR=`"$dir`" /COMPONENTS=`"main`" /LOG=`"$env:RUNNER_TEMP\setup2.log`"" -Wait
           foreach ($f in "libopera.dll", "libpi4.dll", "libcw.dll", "outils\operad.exe", "outils\pi4d.exe", "outils\cwd.exe") {

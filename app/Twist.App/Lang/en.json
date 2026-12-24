@@ -745,5 +745,6 @@
   "mémoire « {0} » {1} MHz ajoutée": "memory \"{0}\" {1} MHz added",
   "mémoire « {0} » supprimée": "memory \"{0}\" deleted",
   "avec ses mémoires ({0})": "with its memories ({0})",
-  " ({0}, {1} bauds, modèle {2} : le port du CAT - CI-V - et sa vitesse comme réglés dans la radio ; aucun autre programme, WSJT-X…, ne doit tenir ce port)": " ({0}, {1} baud, model {2}: the CAT port - CI-V - and its speed as set in the radio; no other program, WSJT-X…, may hold that port)"
+  " ({0}, {1} bauds, modèle {2} : le port du CAT - CI-V - et sa vitesse comme réglés dans la radio ; aucun autre programme, WSJT-X…, ne doit tenir ce port)": " ({0}, {1} baud, model {2}: the CAT port - CI-V - and its speed as set in the radio; no other program, WSJT-X…, may hold that port)",
+  "Lecture CW par réseau de neurones : DeepCW (e04, licence MIT), exécuté en C dans TWIST.": "CW reading by neural network: DeepCW (e04, MIT licence), run in C in TWIST."
 }

@@ -71,6 +71,7 @@ Source: "{#Src}\update\outils\pi4d.exe"; DestDir: "{app}\outils"; Flags: ignorev
 ; CW: where it is installed, or over a version that did not offer it
 Source: "{#Src}\update\libcw.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist; Check: CwWanted
 Source: "{#Src}\update\outils\cwd.exe"; DestDir: "{app}\outils"; Flags: ignoreversion skipifsourcedoesntexist; Check: CwWanted
+Source: "..\third_party\deepcw\LICENSE"; DestDir: "{app}"; DestName: "LICENSE-DeepCW.txt"; Flags: ignoreversion; Check: CwWanted
 
 [Run]
 Filename: "{app}\Twist.exe"; Description: "{cm:LaunchProgram,TWIST Console}"; Flags: nowait postinstall skipifsilent

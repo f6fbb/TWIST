@@ -31,6 +31,7 @@ cp "$DEPS/bin/rigctld" "$DEPS/bin/rigctl" "$APP/Contents/MacOS/hamlib/"
 cp "$DEPS"/COPYING* "$DEPS"/README "$APP/Contents/MacOS/hamlib/" 2>/dev/null || true
 cp docs/TESTEURS.md "$APP/Contents/MacOS/TESTEURS.txt"
 cp LICENSE CREDITS.md "$APP/Contents/MacOS/"
+cp third_party/deepcw/LICENSE "$APP/Contents/MacOS/LICENSE-DeepCW.txt"
 cp docs/TWIST-Console-Guide-utilisateur.pdf docs/TWIST-Console-Guide-utilisateur.docx "$APP/Contents/MacOS/"
 sed "s/@VERSION@/$VER/g" installer/macos/Info.plist > "$APP/Contents/Info.plist"
 python3 installer/macos/icns.py app/Twist.App/Assets/twist.ico "$APP/Contents/Resources/twist.icns"

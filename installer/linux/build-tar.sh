@@ -27,6 +27,7 @@ cp installer/linux/twist-console installer/linux/install.sh \
    installer/linux/twist-console.desktop installer/linux/twist-console.png "$out/"
 cp installer/linux/LISEZMOI.txt "$out/"
 cp docs/TWIST-Console-Guide-utilisateur.pdf LICENSE "$out/"
+cp third_party/deepcw/LICENSE "$out/LICENSE-DeepCW.txt"     # (the CW network's weights, in libcw)
 chmod 755 "$out/Twist" "$out/twist-console" "$out/install.sh" "$out"/outils/*
 
 # twistlive finds the libraries in the folder above it ($ORIGIN/..)

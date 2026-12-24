@@ -90,6 +90,8 @@ Source: "{#Src}\outils\*"; DestDir: "{app}\outils"; Excludes: "operad.exe,pi4d.e
 Source: "{#Src}\outils\operad.exe"; DestDir: "{app}\outils"; Flags: ignoreversion; Components: opera
 Source: "{#Src}\outils\pi4d.exe"; DestDir: "{app}\outils"; Flags: ignoreversion; Components: pi4
 Source: "{#Src}\outils\cwd.exe"; DestDir: "{app}\outils"; Flags: ignoreversion; Components: cw
+; the CW network's weights (DeepCW, in libcw.dll): its MIT licence
+Source: "..\third_party\deepcw\LICENSE"; DestDir: "{app}"; DestName: "LICENSE-DeepCW.txt"; Flags: ignoreversion; Components: cw
 Source: "{#Src}\TESTEURS.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\CREDITS.md"; DestDir: "{app}"; Flags: ignoreversion
@@ -103,6 +105,7 @@ Type: files; Name: "{app}\outils\operad.exe"; Components: not opera
 Type: files; Name: "{app}\libpi4.dll"; Components: not pi4
 Type: files; Name: "{app}\outils\pi4d.exe"; Components: not pi4
 Type: files; Name: "{app}\libcw.dll"; Components: not cw
+Type: files; Name: "{app}\LICENSE-DeepCW.txt"; Components: not cw
 Type: files; Name: "{app}\outils\cwd.exe"; Components: not cw
 ; over TWIST-OOK: the engine of one library, its tools, guide and shortcuts
 Type: files; Name: "{app}\outils\twistenc.exe"

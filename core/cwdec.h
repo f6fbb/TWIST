@@ -69,5 +69,7 @@ int cw_fast(const float *x, long n, int fs, double fc, double tol,
 
 /* t is "CALL LOC" exactly (the syntax of the decoder) */
 int cw_is_call_loc(const char *t);
+/* t could be "CALL LOC" ('?': a character not read, any) */
+int cw_is_call_loc_wild(const char *t);
 
 #endif

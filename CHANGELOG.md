@@ -10,6 +10,26 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.13] - 2026-12-24
+
+A test version (not published as a Release).
+
+### CW of beacons
+- A second reading by neural network: DeepCW's narrow model (e04, MIT
+  licence), run in plain C in libcw (no ONNX Runtime). It reads each
+  copy far better through fading, short dots and irregular keying,
+  down to about -12 dB; the classic reading keeps the last word where it
+  has read a character without a doubt (the network can be wrong the
+  same way every time). Both vote together on CALL LOC. Off the air:
+  F1ZSA with fast QSB sure at 70 s (was 90 s), F5ZZO weak with short
+  dots (-9 dB) at 60 s (was never), the others unchanged.
+- The CW band shows what the network reads.
+- The network's readings are kept from pass to pass: only the new
+  seconds of audio are run (about 20 ms of computing a second).
+- `tests/cwnn_check`: the network in C against ONNX Runtime's figures;
+  the installed cwd checked on the weak F5ZZO (Windows, Linux).
+- `LICENSE-DeepCW.txt` shipped with the CW component.
+
 ## [1.1.0-beta.12] - 2026-12-19
 
 A test version (not published as a Release).

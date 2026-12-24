@@ -785,6 +785,7 @@ static int is_call_loc_wild(const char *t)
     return set[G_L4] || set[G_L6];
 }
 int cw_is_call_loc(const char *t) { return is_call_loc(t); }
+int cw_is_call_loc_wild(const char *t) { return is_call_loc_wild(t); }
 /* is w a callsign (the CALL of the syntax) */
 static int is_callsign(const char *w)
 {
@@ -1712,6 +1713,10 @@ int cw_fast(const float *x, long n, int fs, double fc, double tol, cw_result_t *
     nr = fast_merge(rn, nr, 0.025);
     u = fast_unit(rn, nr);
     V("fast: tone %.2f Hz, unit %.1f ms\n", f, 1000 * u);
+    {                                       /* a level even if no unit is found */
+        double m = 0.02 * fs;
+        r->snr = 10 * log10(lvl * N0 * m / (m * m) * 2 / (N0 * 2500.0 / (fs / 2.0)) + 1e-30);
+    }
     if (u <= 0) goto out;
     /* windows of 0.4 unit; a weaker signal (under 18 dB over the noise
      * there): 0.7 unit, about a dot (the most energy of a dot for the
@@ -1729,6 +1734,13 @@ int cw_fast(const float *x, long n, int fs, double fc, double tol, cw_result_t *
     double u2 = fast_unit(rn, nr);
     if (u2 > 0) u = u2;
     V("fast: unit %.1f ms (%.1f wpm), level %.1f dB over the noise in %.0f ms\n", 1000 * u, 1.2 / u, 10 * log10(lvl + 1e-9), 1000 * w);
+    /* its level, given whatever is read (the copies voted on in libcw):
+     * over the noise in the window, back to 2500 Hz */
+    {
+        double m = w * fs;
+        r->unit = u;
+        r->snr = 10 * log10(lvl * N0 * m / (m * m) * 2 / (N0 * 2500.0 / (fs / 2.0)) + 1e-30);
+    }
     /* the text, each character with its time */
     /* clean: every run of the character far from the limits of its class
      * and 15 dB or more over the noise; and the gap after it too */
@@ -1832,10 +1844,7 @@ int cw_fast(const float *x, long n, int fs, double fc, double tol, cw_result_t *
         if (bi >= 0 && ((cn[bi] >= 2 && cn[bi] > second) || (ncl == 1 && cc[bi] >= 1))) {
             snprintf(r->fixed, sizeof r->fixed, "%s", cl[bi]);
             r->fixed_ok = 1; r->t0 = c0[bi]; r->t1 = c1[bi];
-            r->unit = u;
-            /* its level: over the noise in the window, back to 2500 Hz */
-            double m = w * fs;
-            r->snr = 10 * log10(lvl * N0 * m / (m * m) * 2 / (N0 * 2500.0 / (fs / 2.0)) + 1e-30);
+
             V("fast: %s OK\n", r->fixed);
         }
     }

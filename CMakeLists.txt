@@ -28,7 +28,7 @@ set(TW_TWIST   core/twist.c core/ldpc.c)
 set(TW_PI4     core/pi4pipe.c core/pi4sync.c core/pi4demod.c core/pi4dec.c core/pi4snr.c
                core/pi4mettab.c core/pi4resample.c core/pi4enc.c core/fano.c core/tab.c)
 set(TW_PIPE    core/twpipe.c core/twdec.c)
-set(TW_CW      core/libcw.c core/cwdec.c core/twbb.c)
+set(TW_CW      core/libcw.c core/cwdec.c core/cwnn.c core/cwnn_weights.c core/twbb.c)
 
 find_package(FFTW3 CONFIG QUIET)
 if(NOT FFTW3_FOUND)

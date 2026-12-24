@@ -348,6 +348,29 @@ character: each character sure once read the same twice with nothing
 against (a clean copy counts twice). `cwl_live` gives what was read and
 the rebuilding, for display (the CW band of TWIST Console, `cwd -L`).
 
+**The network** (`core/cwnn.c`): DeepCW's narrow model
+([e04/deepcw-engine](https://github.com/e04/deepcw-engine), MIT licence),
+a small Conformer (199 200 weights) trained to read Morse, run in plain C
+here - no ONNX Runtime (35 MB a platform); `tests/cwnn_check` checks it
+against ONNX Runtime's figures (to 1e-5). On the tone the fast reading
+found: its spectrogram (3 bins of 12.5 Hz, 80 ms every 15 ms, normalised
+on the noise), a window for each second of audio (ending there, at most
+12 s), the windows' log-probabilities averaged into each frame of 30 ms
+as DeepCW's reference decoder stitches them, then read (greedy CTC).
+Only the new seconds are run (about 20 ms of computing a second of
+audio); its readings are kept from pass to pass. It reads one copy much
+better than the classic reading - fading (QSB), short dots, irregular
+keying, down to about -12 dB - but can be wrong the same way every time
+(F1ZXK read OHJZXK, JN24GB read 5N24GB, off the air). Both readings vote
+together: where the classic one has read a character without a doubt
+(strong, steady, every element of its class), it decides; elsewhere
+every read counts one. Measured on the recordings off the air: F1ZSA
+with fast QSB sure at 70 s (90 s by the deep decoding alone), F5ZZO weak
+with short dots (-9 dB) at 60 s (never before), the others as before.
+The network runs only where the classic reading finds Morse-like
+elements, or on a tone it already follows (in noise the tone moves at
+every pass).
+
 **The deep decoding** (`cw_analyse`), for weak signals, from 60 s and
 then every 30 s of new audio; the fast reading's CALL LOC goes first,
 and when the two disagree neither is given:

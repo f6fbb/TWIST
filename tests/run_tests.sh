@@ -192,9 +192,12 @@ expect "cwd: real recording F1ZXK (short carriers)" "$out" " 804 CW  : F1ZXK JN1
 out=$(./cwd -T 120000 tests/real/cw_f5zvj.wav 2>&1)
 expect "cwd: real recording F5ZVJ (a carrier between CALL and LOC)" "$out" " 784 CW  : F5ZVJ JN24GB$"
 # F5ZZO (144.491 MHz, 2026-12-19), weak (-9 dB), dots and dashes short:
-# "F5ZZO JN12AX" was given sure as "F5ZZO ON12AX" (the J's dot lost);
-# now nothing sure - and never another callsign or locator
+# "F5ZZO JN12AX" was given sure as "F5ZZO ON12AX" (the J's dot lost),
+# then nothing; read by the network (DeepCW) since - and never another
+out=$(./tests/cwnn_check 2>&1)
+expect "cwd: the network in C, as ONNX Runtime" "$out" "^OK network"
 out=$(./cwd -T 120000 tests/real/cw_f5zzo_weak.wav 2>&1)
+expect "cwd: weak F5ZZO, read (the network)" "$out" " 801 CW  : F5ZZO JN12AX$"
 if printf '%s\n' "$out" | grep " CW  : " | grep -qv "F5ZZO JN12AX"; then bad "cwd: weak F5ZZO, nothing wrong"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: weak F5ZZO, nothing wrong"; fi
 # F1ZSA again (144.4144 MHz, 2026-12-19), 1502 Hz, 120 s: read alone in
 # two cycles, sure - given at once (not after another decode, 30 s later)

@@ -38,3 +38,4 @@ app/**/bin/
 app/**/obj/
 # packages (installer/linux/build-tar.sh)
 /dist/
+/tests/cwnn_check

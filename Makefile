@@ -93,7 +93,7 @@ TW_O     = $(B)/libtwist.o $(PIPE_TW) $(TWIST) $(COMMON)
 CL_O     = $(B)/twcl.o $(PIPE_CL) $(CLASSIC) $(COMMON)
 P4_O     = $(B)/libpi4.o $(PIPE_P4) $(PI4) $(COMMON)
 # CW: its own decoder (cwdec.c), and twbb.c for the FFTW lock
-CW_O     = $(B)/libcw.o $(B)/cwdec.o $(B)/twbb.o
+CW_O     = $(B)/libcw.o $(B)/cwdec.o $(B)/cwnn.o $(B)/cwnn_weights.o $(B)/twbb.o
 $(B)/twcore.o $(B)/libtwist.o $(B)/twcl.o $(B)/libpi4.o $(B)/libcw.o: CFLAGS += -DTWL_BUILD
 # cwd links libcw's objects (not the DLL): its API not imported
 $(B)/cwd.o: CFLAGS += -DTWL_STATIC
@@ -102,7 +102,7 @@ ALL_O    = $(PIPE_ALL) $(CLASSIC) $(TWIST) $(PI4) $(COMMON)
 
 TESTS   = tests/test_encoder tests/test_e2e tests/snr_sweep tests/snr_agc tests/test_threads tests/deep_shadow tests/pi4_test tests/false_alarm \
           tests/deep_calib tests/gen_test_wav tests/gen_twins tests/spread_sweep tests/gen_wide \
-          tests/interf tests/tw_sweep tests/pad_riff tests/test_libs tests/test_tx tests/test_audio tests/gen_cw firmware/test_twist_encoder
+          tests/interf tests/tw_sweep tests/pad_riff tests/test_libs tests/test_tx tests/test_audio tests/gen_cw tests/cwnn_check firmware/test_twist_encoder
 
 all: twistd operad pi4d cwd twistenc twistlive $(LIBS_ALL)
 
@@ -186,6 +186,9 @@ tests/pad_riff: tests/pad_riff.c
 # linked against the shared libraries, as the application uses them
 tests/test_libs tests/test_tx tests/test_audio: tests/%: tests/%.c tests/synth.c $(LIBS_ALL)
 	$(CC) $(TCFLAGS) -o $@ $(SRCS) $(LIBS_ALL) $(LIB_RPATH) -lm
+# the CW network against ONNX Runtime's figures
+tests/cwnn_check: tests/cwnn_check.c core/cwnn.c core/cwnn_weights.c tests/cwnn_ref.h
+	$(CC) $(TCFLAGS) -o $@ tests/cwnn_check.c core/cwnn.c core/cwnn_weights.c -lm
 # the CW simulator (a TWIST L frame from libtwist)
 tests/gen_cw: tests/gen_cw.c $(LIBTW)
 	$(CC) $(TCFLAGS) -o $@ $(SRCS) $(LIBTW) $(LIB_RPATH) -lm
@@ -194,7 +197,7 @@ firmware/test_twist_encoder: firmware/test_twist_encoder.c firmware/twist_encode
 
 tests: $(TESTS)
 
-test: twistd operad pi4d cwd twistenc twistlive tests/gen_cw tests/test_encoder tests/snr_agc tests/test_threads tests/deep_shadow tests/pi4_test tests/gen_test_wav tests/gen_wide tests/pad_riff tests/test_libs tests/test_tx tests/test_audio firmware/test_twist_encoder
+test: twistd operad pi4d cwd twistenc twistlive tests/gen_cw tests/cwnn_check tests/test_encoder tests/snr_agc tests/test_threads tests/deep_shadow tests/pi4_test tests/gen_test_wav tests/gen_wide tests/pad_riff tests/test_libs tests/test_tx tests/test_audio firmware/test_twist_encoder
 	sh tests/run_tests.sh
 
 install: twistd operad pi4d cwd $(LIBS_ALL)

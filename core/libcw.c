@@ -8,6 +8,7 @@
 #include <string.h>
 #include "libcw.h"
 #include "cwdec.h"
+#include "cwnn.h"
 #include "twdefs.h"
 
 #ifndef M_PI
@@ -16,6 +17,7 @@
 
 #define CW_LIB_VERSION TW_VERSION
 static const char *CWL_ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+#define NLOG 192
 
 struct cwl_decoder {
     /* decimation: fs_in -> fs_in / dec, low-pass FIR (taps), its history */
@@ -32,8 +34,11 @@ struct cwl_decoder {
     struct { double fc; long fresh; double c_snr, c_freq;
              /* the copies of CALL LOC read by the fast passes, kept (their
               * results, not the audio): the reconstruction votes on them */
-             struct { double t, t1; char cl[CW_TEXT_LEN]; int clean; } log[64];
+             /* src: 0 the classic reading (clean: without a doubt), 1 the
+              * network's (DeepCW) */
+             struct { double t, t1; char cl[CW_TEXT_LEN]; int clean, src; } log[NLOG];
              int nlog;
+             cwnn_track_t nn;          /* the network's reading, kept from pass to pass */
              char deep[CW_TEXT_LEN];  /* the last deep decode's sure CALL LOC ("" if none) */
            } z[4];
     int    nz;
@@ -62,8 +67,15 @@ TWL_API cwl_decoder *cwl_create(void)
     return d;
 }
 
+static void zones_free(cwl_decoder *d)
+{
+    for (int i = 0; i < d->nz; i++) cwnn_track_free(&d->z[i].nn);
+    d->nz = 0;
+}
+
 static void release(cwl_decoder *d)
 {
+    zones_free(d);
     free(d->h); free(d->hist); free(d->ring);
     d->h = NULL; d->hist = NULL; d->ring = NULL;
     d->fs_in = d->fs = 0; d->cap = d->w = d->count = 0; d->phase = 0;
@@ -79,6 +91,7 @@ TWL_API void cwl_destroy(cwl_decoder *d)
 TWL_API void cwl_clear(cwl_decoder *d)
 {
     if (!d) return;
+    zones_free(d);
     d->w = d->count = 0; d->phase = 0; d->nz = 0; d->total = 0; memset(&d->live, 0, sizeof d->live);
     if (d->hist) memset(d->hist, 0, (d->ntaps - 1) * sizeof *d->hist);
     d->ntexts = 0;
@@ -121,6 +134,7 @@ static int setup(cwl_decoder *d, int fs_in)
     d->cap = (long)(d->keep * d->fs);
     d->ring = malloc(d->cap * sizeof *d->ring);
     if (!d->ring) goto oom;
+    zones_free(d);
     d->w = d->count = 0; d->phase = 0; d->nz = 0; d->total = 0; memset(&d->live, 0, sizeof d->live);
     return 0;
 oom:
@@ -138,11 +152,16 @@ static void put(cwl_decoder *d, float v)
     d->total++;
 }
 
-/* the reconstruction of CALL LOC from the copies kept (zone z): the
- * copies of the shape read most (the lengths of its two words); each
- * character by vote ('?' votes for nothing; a copy read without a doubt
- * counts twice). Marks, one per character: '2' sure (read the same twice
- * or more, nothing against - or 3 times and 3 times more than against),
+/* the reconstruction of CALL LOC from the copies kept (zone z), those of
+ * both readings - the classic one (envelope, element lengths) and the
+ * network's (DeepCW): the copies of the shape read most (the lengths of
+ * its two words); each character by vote ('?' votes for nothing). Where
+ * the classic reading has read a character without a doubt (a strong,
+ * steady signal, every element and gap clearly of its class), those reads
+ * decide - the network can be wrong the same way every time (F1ZXK read
+ * OHJZXK, JN24GB read 5N24GB); elsewhere every read counts one. Marks, one
+ * per character: '2' sure (read the same twice or more, nothing against -
+ * or 3 times and 3 times more than against; or read without a doubt),
  * '1' read once, '0' never read, 'x' read differently. Returns 1 if every
  * character is sure and the whole is CALL LOC; *last: the newest copy */
 static int reconstruct(const cwl_decoder *d, int z, char *rec, char *marks, int *ncop, int *last)
@@ -156,7 +175,7 @@ static int reconstruct(const cwl_decoder *d, int z, char *rec, char *marks, int 
         for (int j = 0; j < n; j++) {
             const char *e = d->z[z].log[j].cl;
             if (strlen(e) != strlen(c) || strcspn(e, " ") != strcspn(c, " ")) continue;
-            w += d->z[z].log[j].clean ? 2 : 1;
+            w += d->z[z].log[j].clean ? 4 : 1;
         }
         if (w > bw) { bw = w; best = i; }
     }
@@ -164,23 +183,78 @@ static int reconstruct(const cwl_decoder *d, int z, char *rec, char *marks, int 
     int L = (int)strlen(shape), sp = (int)strcspn(shape, " "), all = 1;
     for (int p = 0; p < L; p++) {
         if (p == sp) { rec[p] = ' '; marks[p] = ' '; continue; }
-        int w[40] = {0};
+        int w[40] = {0}, wc[40] = {0}, nc = 0;
         for (int j = 0; j < n; j++) {
             const char *e = d->z[z].log[j].cl;
             if ((int)strlen(e) != L || (int)strcspn(e, " ") != sp) continue;
             if (p == 0) { (*ncop)++; if (*last < 0 || d->z[z].log[j].t > d->z[z].log[*last].t) *last = j; }
             const char *q = e[p] == '?' ? NULL : strchr(CWL_ALPHA, e[p]);
-            if (q) w[q - CWL_ALPHA] += d->z[z].log[j].clean ? 2 : 1;
+            if (!q) continue;
+            if (d->z[z].log[j].clean) { wc[q - CWL_ALPHA]++; nc++; }
+            else w[q - CWL_ALPHA]++;
         }
         int top = 0, tw = 0, ow = 0;
-        for (int k = 0; k < 36; k++) if (w[k] > tw) { tw = w[k]; top = k; }
-        for (int k = 0; k < 36; k++) if (k != top) ow += w[k];
-        rec[p] = tw ? CWL_ALPHA[top] : '?';
-        marks[p] = !tw ? '0' : (ow == 0 && tw >= 2) || (tw >= 3 && tw >= 3 * ow) ? '2' : ow ? 'x' : '1';
+        if (nc) {                                     /* read without a doubt: those decide */
+            for (int k = 0; k < 36; k++) if (wc[k] > tw) { tw = wc[k]; top = k; }
+            ow = nc - tw;
+            rec[p] = CWL_ALPHA[top];
+            marks[p] = ow ? 'x' : '2';
+        }
+        else {
+            for (int k = 0; k < 36; k++) if (w[k] > tw) { tw = w[k]; top = k; }
+            for (int k = 0; k < 36; k++) if (k != top) ow += w[k];
+            rec[p] = tw ? CWL_ALPHA[top] : '?';
+            marks[p] = !tw ? '0' : (ow == 0 && tw >= 2) || (tw >= 3 && tw >= 3 * ow) ? '2' : ow ? 'x' : '1';
+        }
         if (marks[p] != '2') all = 0;
     }
     rec[L] = marks[L] = 0;
     return all && cw_is_call_loc(rec);
+}
+
+/* the network's copies of CALL LOC in what it read (text, each
+ * character's absolute time): two words in a row, or one word that is
+ * both run together (F5ZZOJN12AX: the gap between them read short);
+ * '?' a character not read; three fifths of it read at least */
+static void nn_add(cwl_decoder *d, int z, const char *c, double t, double t1)
+{
+    if (!cw_is_call_loc_wild(c)) return;
+    int kn = 0, L = 0;
+    for (const char *q = c; *q; q++) if (*q != ' ') { L++; kn += *q != '?'; }
+    if (kn * 5 < L * 3 || d->z[z].nlog >= NLOG) return;
+    int k = d->z[z].nlog++;
+    d->z[z].log[k].t = t; d->z[z].log[k].t1 = t1;
+    snprintf(d->z[z].log[k].cl, CW_TEXT_LEN, "%s", c);
+    d->z[z].log[k].clean = 0; d->z[z].log[k].src = 1;
+}
+
+static void nn_copies(cwl_decoder *d, int z, char *text, const double *tm, int nt)
+{
+    int wa[4096], wz[4096], nw = 0;
+    for (int i = 0; i < nt && nw < 4096; ) {
+        while (i < nt && text[i] == ' ') i++;
+        if (i >= nt) break;
+        wa[nw] = i;
+        while (i < nt && text[i] != ' ') i++;
+        wz[nw++] = i - 1;
+    }
+    for (int i = 0; i < nw; i++) {
+        char c[CW_TEXT_LEN];
+        int la = wz[i] - wa[i] + 1;
+        if (la > 20) continue;
+        /* run together: CALL then a locator of 6 or 4 */
+        int done = 0;
+        for (int ll = 6; ll >= 4 && !done; ll -= 2) {
+            if (la - ll < 3) continue;
+            snprintf(c, sizeof c, "%.*s %.*s", la - ll, text + wa[i], ll, text + wa[i] + la - ll);
+            if (cw_is_call_loc_wild(c)) { nn_add(d, z, c, tm[wa[i]], tm[wz[i]]); done = 1; }
+        }
+        if (done || i + 1 >= nw) continue;
+        int lb = wz[i + 1] - wa[i + 1] + 1;
+        if (la + lb + 2 > (int)sizeof c) continue;
+        snprintf(c, sizeof c, "%.*s %.*s", la, text + wa[i], lb, text + wa[i + 1]);
+        nn_add(d, z, c, tm[wa[i]], tm[wz[i + 1]]);
+    }
 }
 
 TWL_API int cwl_push(cwl_decoder *d, const float *x, int n, int fs)
@@ -249,9 +323,10 @@ TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s, twl_spot_t *spot
     int zi = 0;
     while (zi < d->nz && d->z[zi].fc != s->f_center) zi++;
     if (zi == d->nz) {                          /* a new zone: decoded deep at once */
-        if (d->nz < 4) d->nz++; else { memmove(d->z, d->z + 1, 3 * sizeof d->z[0]); zi = 3; }
+        if (d->nz < 4) d->nz++; else { cwnn_track_free(&d->z[0].nn); memmove(d->z, d->z + 1, 3 * sizeof d->z[0]); zi = 3; }
         d->z[zi].fc = s->f_center; d->z[zi].fresh = d->count; d->z[zi].c_snr = d->z[zi].c_freq = 0;
         d->z[zi].nlog = 0; d->z[zi].deep[0] = 0;
+        memset(&d->z[zi].nn, 0, sizeof d->z[zi].nn);
     }
     /* the copies of this pass into those kept: times from the start
      * (s); a copy read again (the same time, 1 s) takes the new reading
@@ -261,11 +336,12 @@ TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s, twl_spot_t *spot
         for (int c = 0; c < rf->ncopy; c++) {
             double t = base + rf->copy[c].t;
             int k = 0;
-            while (k < d->z[zi].nlog && fabs(d->z[zi].log[k].t - t) > 1.0) k++;
+            while (k < d->z[zi].nlog && (d->z[zi].log[k].src != 0 || fabs(d->z[zi].log[k].t - t) > 1.0)) k++;
             if (k == d->z[zi].nlog) {
-                if (k == 64) { memmove(d->z[zi].log, d->z[zi].log + 1, 63 * sizeof d->z[zi].log[0]); k = 63; }
+                if (k == NLOG) { memmove(d->z[zi].log, d->z[zi].log + 1, (NLOG - 1) * sizeof d->z[zi].log[0]); k = NLOG - 1; }
                 else d->z[zi].nlog++;
             }
+            d->z[zi].log[k].src = 0;
             d->z[zi].log[k].t = t; d->z[zi].log[k].t1 = base + rf->copy[c].t1;
             snprintf(d->z[zi].log[k].cl, CW_TEXT_LEN, "%s", rf->copy[c].cl);
             d->z[zi].log[k].clean = rf->copy[c].clean;
@@ -274,6 +350,31 @@ TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s, twl_spot_t *spot
         for (int j = 0; j < d->z[zi].nlog; j++) if (d->z[zi].log[j].t > now - 900) d->z[zi].log[k++] = d->z[zi].log[j];
         d->z[zi].nlog = k;
     }
+    /* the network (DeepCW) on the same tone: its windows over the audio
+     * not read yet, then its copies of CALL LOC (all it has read, kept
+     * from pass to pass, the whole time of the audio kept) */
+    char *nnt = NULL;
+    /* (only where the classic reading finds Morse-like elements, or on
+     * the tone already followed: in noise, the tone jumps at every pass -
+     * nothing to read, and the windows would all be run again) */
+    cwnn_track_t *k = &d->z[zi].nn;
+    if (rc == 0 && rf->freq > 0 && (rf->unit > 0 || (k->sum && fabs(k->tone - rf->freq) <= 3.0))) {
+        if (cwnn_track_update(k, a, d->count, d->fs, rf->freq, kept0, kept0) < 0) rc = -1;
+        else {
+            enum { NT = 24000 };
+            nnt = malloc(NT);
+            double *tm = malloc(sizeof(double) * NT);
+            if (!nnt || !tm) rc = -1;
+            else {
+                int nt = cwnn_track_text(k, nnt, tm, NT);
+                int j = 0;                                  /* its copies: the old ones out */
+                for (int i = 0; i < d->z[zi].nlog; i++) if (d->z[zi].log[i].src != 1) d->z[zi].log[j++] = d->z[zi].log[i];
+                d->z[zi].nlog = j;
+                nn_copies(d, zi, nnt, tm, nt);
+            }
+            free(tm);
+        }
+    }
     /* the reconstruction: the fast reading's result */
     cwl_live_t *lv = &d->live;
     memset(lv, 0, sizeof *lv);
@@ -281,7 +382,11 @@ TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s, twl_spot_t *spot
     rf->fixed_ok = 0;
     if (rc == 0) {
         int sure = reconstruct(d, zi, lv->call, lv->marks, &lv->ncopies, &last);
-        snprintf(lv->text, sizeof lv->text, "%s", rf->live);
+        if (nnt && nnt[0]) {
+            size_t L = strlen(nnt);
+            snprintf(lv->text, sizeof lv->text, "%s", L > sizeof lv->text - 1 ? nnt + L - (sizeof lv->text - 1) : nnt);
+        }
+        else snprintf(lv->text, sizeof lv->text, "%s", rf->live);
         lv->freq = rf->freq; lv->sure = sure; lv->f_center = s->f_center;
         if (sure && last >= 0) {
             snprintf(rf->fixed, sizeof rf->fixed, "%s", lv->call);
@@ -304,7 +409,7 @@ TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s, twl_spot_t *spot
             if (r->fixed_ok && !again && !r->by_cycles) r->fixed_ok = 0;
         }
     }
-    free(a);
+    free(a); free(nnt);
     if (rc < 0) { free(r); free(rf); snprintf(d->err, sizeof d->err, "out of memory"); return -1; }
     /* the fast reading's CALL LOC first; the deep one's against it: none */
     if (rf->fixed_ok) {
