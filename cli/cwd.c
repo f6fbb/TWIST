@@ -43,7 +43,9 @@ static void usage(FILE *out, const char *argv0)
     fprintf(out, "             characters; the line ends with \" ?\")\n");
     fprintf(out, "  -T HHMMSS  UTC timestamp to display (default: system time)\n");
     fprintf(out, "  -D         Diagnostic mode: the steps of the decoder on stderr\n");
-    fprintf(out, "  -L         After each decode (every 10 s of the file): what the fast\n");
+    fprintf(out, "  -E sec     A decode every sec seconds of the file (default 10; TWIST\n");
+    fprintf(out, "             Console: 3)\n");
+    fprintf(out, "  -L         After each decode (every -E seconds of the file): what the fast\n");
     fprintf(out, "             reading reads, and CALL LOC rebuilt from its copies, on\n");
     fprintf(out, "             stderr (as the application's CW line)\n");
     fprintf(out, "  -v         Prints \"" PROG " %s (TWIST Console %s) - %s\" and exits\n",
@@ -114,6 +116,7 @@ int main(int argc, char **argv)
     cwl_settings_t s;
     cwl_settings_default(&s);
     int all = 0, diag = 0, live = 0;
+    double every = 10;            /* a decode every so many seconds of the file */
     char hhmmss[8] = "";
     const char *path = NULL;
     for (int i = 1; i < argc; i++) {
@@ -133,6 +136,7 @@ int main(int argc, char **argv)
         case 'a': all = 1; break;
         case 'D': diag = 1; break;
         case 'L': live = 1; break;
+        case 'E': if (!val) goto missing; every = atof(val); if (every < 1) every = 1; i++; break;
         case 'v': printf(PROG " %s (TWIST Console %s) - %s\n", CWD_VERSION, TW_VERSION, TW_BUILD_INFO); return 0;
         case 'V': printf("%s\n", CWD_VERSION); return 0;
         case 'h': usage(stdout, argv[0]); return 0;
@@ -183,7 +187,7 @@ int main(int argc, char **argv)
     if (!d) { fprintf(stderr, "%s: out of memory\n", argv[0]); return 1; }
     twl_spot_t sp[2];
     cwl_decode(d, &s, sp, 2);                         /* (sets the length kept) */
-    long blk = 10L * fs;
+    long blk = (long)(every * fs);
     for (long i = 0; i < nx; i += blk) {
         int m = (int)(nx - i < blk ? nx - i : blk);
         if (cwl_push(d, x + i, m, fs)) { fprintf(stderr, "%s: %s\n", argv[0], cwl_last_error(d)); return 1; }

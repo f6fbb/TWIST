@@ -26,7 +26,7 @@ public sealed record CwProgress(double HeldSeconds, double NextInSeconds, string
 // frame seen by two passes is reported once.
 //
 // The CW of beacons (libcw): each pass gives it the samples that came
-// since the previous one (it keeps them itself), and every 10 s of audio
+// since the previous one (it keeps them itself), and every 3 s of audio (each pass)
 // it decodes: a fast reading (a signal heard well, the last 2 minutes)
 // and, every 30 s, the deep one (weak signals, several cycles added).
 //
@@ -70,7 +70,7 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
     // start: for the journal and the interface
     public event Action<List<(DateTime start, CwText text)>>? CwDecoded;
     public event Action<CwProgress>? CwProgressed;
-    public const double CwEvery = 10, CwFirst = 10, CwDupSeconds = 600;
+    public const double CwEvery = 3, CwFirst = 10, CwDupSeconds = 600;
     bool _live;
     public event Action<string>? Message;
 

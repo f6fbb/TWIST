@@ -63,7 +63,8 @@ TWL_API double cwl_held(const cwl_decoder *d);
  * whole twice), from 10 s of audio; and the deep one (the copies of
  * several cycles added: weak signals), over all of it, from 60 s and then
  * every 30 s of new audio, its CALL LOC given when sure in two of them in
- * a row - call this as often as wished (every 10 s), not once at the end.
+ * a row - call this as often as wished (every 3 s in TWIST Console), not
+ * once at the end.
  * Fills at most max_spots entries of spots (0 or 1: the beacon's
  * CALL LOC, only when sure) and returns their number, or -1 on error.
  * Times are in seconds from the oldest sample kept (the newest:

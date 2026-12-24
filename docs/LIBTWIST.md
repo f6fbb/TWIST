@@ -323,7 +323,7 @@ one: several cycles added up, a few minutes of audio). It keeps the
 audio itself: the caller gives it the new samples as they come
 (`cwl_push`, any rate: decimated to about 8 kHz above 12 kHz; 10
 minutes kept by default, 20 MB), and asks for a decode often
-(`cwl_decode`, every 10 s in TWIST Console: the fast reading each time,
+(`cwl_decode`, every 3 s in TWIST Console: the fast reading each time,
 the deep decoding every 30 s of new audio). Its SNR: dB in 2500 Hz, the
 carrier-on power minus 3 dB - the convention of the OOK frames (average
 power over a frame, as the official OPERA software), so that one

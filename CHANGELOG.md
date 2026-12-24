@@ -10,6 +10,17 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.14] - 2026-12-24
+
+A test version (not published as a Release).
+
+### CW of beacons
+- Decoded every 3 s of audio (each pass of the receiver), was 10 s: the
+  CW band follows the keying nearly live, a spot comes a few seconds
+  sooner. The network only runs the new seconds and the deep decoding
+  stays every 30 s: about 1 % of a core more.
+- `cwd -E sec`: a decode every sec seconds of the file (default 10).
+
 ## [1.1.0-beta.13] - 2026-12-24
 
 A test version (not published as a Release).
