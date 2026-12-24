@@ -35,6 +35,22 @@ public class RadioTests
         Assert.EndsWith("-T 127.0.0.1", Rig.DaemonArgs(r, 4534));
     }
 
+    // a port typed as its number (an IC-9700 tester: "3"): COM3 on Windows,
+    // where rigctld wants the name; elsewhere as typed
+    [Fact]
+    public void Serial_port_names()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal("COM3", Rig.SerialName(" 3 "));
+            Assert.Equal("COM12", Rig.SerialName("com12"));
+            var r = new RadioSettings { Cat = "hamlib", RigModel = 3081, Port = "3", Baud = 19200, Ptt = "CAT" };
+            Assert.Equal("-m 3081 -r COM3 -s 19200 -t 4534 -T 127.0.0.1 -P RIG", Rig.DaemonArgs(r, 4534));
+        }
+        else Assert.Equal("/dev/ttyUSB0", Rig.SerialName("/dev/ttyUSB0 "));
+        Assert.Equal("COM4", Rig.SerialName("COM4"));
+    }
+
     // a real rigctld (Hamlib's dummy radio), when Hamlib is installed
     [Fact]
     public void Dummy_radio_frequency_and_ptt()

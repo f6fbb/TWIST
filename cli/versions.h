@@ -13,5 +13,6 @@
 #define TWISTD_VERSION "1.0.1"
 #define OPERAD_VERSION "1.0.1"
 #define PI4D_VERSION   "1.6.0"   /* its own line, from the pi4d project (1.6.0 when it came in) */
+#define CWD_VERSION    "1.0.0"
 
 #endif

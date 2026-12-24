@@ -6,6 +6,7 @@
 //   libtwist   (libtwist.h)  TWIST S and TWIST L; required
 //   libopera   (twcl.h)      the classic frame; optional
 //   libpi4     (libpi4.h)    PI4; optional
+//   libcw      (libcw.h)     the CW of beacons; optional
 //
 // (.dll on Windows, .so on Linux, .dylib on macOS.) .NET finds them under
 // these names next to the executable, or in the system library path.
@@ -13,7 +14,7 @@
 // application's own Twist.dll, Windows file names ignoring case.
 //
 // The optional libraries may be absent (not chosen at installation):
-// LibTwist.HasClassic / HasPi4 say so, and the decoder, the encoders and
+// LibTwist.HasClassic / HasPi4 / HasCw say so, and the decoder, the encoders and
 // the transmitter simply do without their protocol.
 //
 // The structures mirror the C ones field by field, in the same order
@@ -35,6 +36,45 @@ namespace Twist.Native
         TwistL = 4,     // TWIST L: callsign + locator, 321 chips (libtwist)
         All = 7,        // the three OOK frames
         Pi4 = 8,        // PI4 (4-FSK), in its own zone: Pi4FCenter +/- Pi4Tol (libpi4)
+        Cw = 16,        // a beacon's CW: callsign + locator (libcw, its own settings: CwSettings)
+    }
+
+    // libcw's settings (cwl_settings_t)
+    [StructLayout(LayoutKind.Sequential)]
+    public struct CwSettings
+    {
+        public double FCenter;      // Hz, the tone of the CW (800)
+        public double Tol;          // Hz, half-width of its search (300)
+        public double Keep;         // s of audio kept (600)
+    }
+
+    // A text of the last CW decode (cwl_text_t): Kind 0 the beacon's CALL
+    // LOC (doubtful characters in lower case), 1 the other words of a
+    // cycle (telemetry), decoded from that cycle only.
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+    public struct CwText
+    {
+        public int Kind;
+        public int Ok;              // 1: every character sure
+        public double Start, End;   // s from the oldest sample kept
+        public double Freq, Snr, Wpm;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 48)] public string Text;
+    }
+
+    // What the last CW decode read (cwl_live_t), for display: the end of
+    // the text read ('=' a carrier, '?' a letter not read) and CALL LOC
+    // rebuilt from all the copies read so far; Marks, one per character
+    // of Call: '2' sure, '1' read once, '0' never read, 'x' read differently.
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+    public struct CwLive
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 400)] public string Text;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 48)] public string Call;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 48)] public string Marks;
+        public int Copies;
+        public int Sure;
+        public double Freq;         // Hz, 0: nothing read
+        public double FCenter;      // the zone decoded
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -274,6 +314,26 @@ namespace Twist.Native
         public static extern int pi4l_frame_step(string call, string loc, out TwlNativeStep st);
     }
 
+    static class Cwl             // libcw (libcw.h)
+    {
+        const string Lib = "libcw";
+        public const int ApiVersion = 1;    // CWL_API_VERSION
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern int cwl_api_version();
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern void cwl_settings_default(out CwSettings s);
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern IntPtr cwl_create();
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern void cwl_destroy(IntPtr d);
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern int cwl_push(IntPtr d, float[] samples, int n, int fs);
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern void cwl_clear(IntPtr d);
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern double cwl_held(IntPtr d);
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int cwl_decode(IntPtr d, ref CwSettings s, [Out] TwlSpot[] spots, int maxSpots);
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int cwl_texts(IntPtr d, [Out] CwText[] texts, int max);
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern IntPtr cwl_last_error(IntPtr d);
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int cwl_live(IntPtr d, out CwLive live);
+    }
+
     // ---- what the application uses ----
 
     public static class LibTwist
@@ -286,8 +346,10 @@ namespace Twist.Native
         // installation - is not an error.
         static readonly Lazy<bool> _classic = new(() => Probe(() => Cl.twcl_api_version() == Cl.ApiVersion));
         static readonly Lazy<bool> _pi4 = new(() => Probe(() => P4.pi4l_api_version() == P4.ApiVersion));
+        static readonly Lazy<bool> _cw = new(() => Probe(() => Cwl.cwl_api_version() == Cwl.ApiVersion));
         public static bool HasClassic => _classic.Value;
         public static bool HasPi4 => _pi4.Value;
+        public static bool HasCw => _cw.Value;
 
         static bool Probe(Func<bool> f)
         {
@@ -299,7 +361,7 @@ namespace Twist.Native
 
         // The protocols that can be decoded and sent here.
         public static TwlProto Available => TwlProto.TwistS | TwlProto.TwistL
-            | (HasClassic ? TwlProto.Classic : 0) | (HasPi4 ? TwlProto.Pi4 : 0);
+            | (HasClassic ? TwlProto.Classic : 0) | (HasPi4 ? TwlProto.Pi4 : 0) | (HasCw ? TwlProto.Cw : 0);
 
         public static bool Has(TwlProto p) => (Available & p) == p && p != 0;
 
@@ -336,6 +398,7 @@ namespace Twist.Native
         {
             TwlProto.Classic => HasClassic ? Marshal.PtrToStringAnsi(Cl.twcl_proto_name(p)) ?? "" : "",
             TwlProto.Pi4 => "PI4",
+            TwlProto.Cw => "CW",
             _ => Marshal.PtrToStringAnsi(Tw.twt_proto_name(p)) ?? "",
         };
 
@@ -488,6 +551,56 @@ namespace Twist.Native
 
 namespace Twist.Native
 {
+    // The CW of beacons (libcw): unlike the frame decoders it keeps the
+    // audio itself (several minutes): Push the new samples as they come,
+    // Decode from time to time (every 30 s or so). One thread at a time.
+    public sealed class CwDecoder : IDisposable
+    {
+        IntPtr d;
+        readonly TwlSpot[] spots = new TwlSpot[2];
+        readonly CwText[] texts = new CwText[65];
+
+        public CwDecoder()
+        {
+            if (!LibTwist.HasCw) throw new InvalidOperationException("CW library not installed");
+            d = Cwl.cwl_create();
+            if (d == IntPtr.Zero) throw new OutOfMemoryException("cwl_create");
+        }
+
+        public static CwSettings DefaultSettings() { Cwl.cwl_settings_default(out var s); return s; }
+
+        public void Push(float[] samples, int n, int fs)
+        {
+            if (Cwl.cwl_push(d, samples, n, fs) < 0) throw new InvalidOperationException(Marshal.PtrToStringAnsi(Cwl.cwl_last_error(d)) ?? "");
+        }
+
+        public void Clear() => Cwl.cwl_clear(d);
+
+        // seconds of audio kept: the newest sample is at that time
+        public double Held => Cwl.cwl_held(d);
+
+        // the beacon's CALL LOC when sure (0 or 1 spot), and the texts of
+        // this decode; times in s from the oldest sample kept
+        public (TwlSpot[] spots, CwText[] texts) Decode(CwSettings s)
+        {
+            int n = Cwl.cwl_decode(d, ref s, spots, spots.Length);
+            if (n < 0) throw new InvalidOperationException(Marshal.PtrToStringAnsi(Cwl.cwl_last_error(d)) ?? "");
+            int k = Cwl.cwl_texts(d, texts, texts.Length);
+            return (spots[..n], texts[..k]);
+        }
+
+        // what the last Decode read (its zone), for display
+        public CwLive Live() => Cwl.cwl_live(d, out var l) == 0 ? l : default;
+
+        public void Dispose()
+        {
+            if (d != IntPtr.Zero) { Cwl.cwl_destroy(d); d = IntPtr.Zero; }
+            GC.SuppressFinalize(this);
+        }
+
+        ~CwDecoder() => Dispose();
+    }
+
     // A transmit sequence rendered to audio. Render() is called by the
     // sound card callback (or a loop writing a file); Stop() and Status
     // may be called from the user interface.

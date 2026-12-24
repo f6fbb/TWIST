@@ -1,8 +1,9 @@
 ; TWIST Console update for Windows (Inno Setup 6): only what changes from one
 ; version to the next - the application (Twist.dll...), the libraries
-; (libtwcore.dll, libtwist.dll, and libopera.dll, libpi4.dll where they
-; are installed: the components chosen at installation stay as they
-; were) and their DLLs, the decoders, the testers' guide and the user's guide
+; (libtwcore.dll, libtwist.dll, and libopera.dll, libpi4.dll, libcw.dll
+; where they are installed: the components chosen at installation stay
+; as they were; CW, new in 1.1.0, also over an installation made before
+; it existed) and their DLLs, the decoders, the testers' guide and the user's guide
 ; (PDF; the .docx, to edit, comes with the full installer) - a few MB instead
 ; of the whole installer (the .NET runtime, Avalonia and Hamlib stay as
 ; they are). For a tester on a slow or metered connection (4G).
@@ -61,12 +62,16 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "{#Src}\update\*"; DestDir: "{app}"; Excludes: "libopera.dll,libpi4.dll,operad.exe,pi4d.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Src}\update\*"; DestDir: "{app}"; Excludes: "libopera.dll,libpi4.dll,libcw.dll,operad.exe,pi4d.exe,cwd.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; the optional protocols: updated only where they are installed
 Source: "{#Src}\update\libopera.dll"; DestDir: "{app}"; Flags: ignoreversion onlyifdestfileexists skipifsourcedoesntexist
 Source: "{#Src}\update\libpi4.dll"; DestDir: "{app}"; Flags: ignoreversion onlyifdestfileexists skipifsourcedoesntexist
 Source: "{#Src}\update\outils\operad.exe"; DestDir: "{app}\outils"; Flags: ignoreversion onlyifdestfileexists skipifsourcedoesntexist
 Source: "{#Src}\update\outils\pi4d.exe"; DestDir: "{app}\outils"; Flags: ignoreversion onlyifdestfileexists skipifsourcedoesntexist
+; CW: where it is installed, or over a version that did not offer it
+Source: "{#Src}\update\libcw.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist; Check: CwWanted
+Source: "{#Src}\update\outils\cwd.exe"; DestDir: "{app}\outils"; Flags: ignoreversion skipifsourcedoesntexist; Check: CwWanted
+Source: "..\third_party\deepcw\LICENSE"; DestDir: "{app}"; DestName: "LICENSE-DeepCW.txt"; Flags: ignoreversion; Check: CwWanted
 
 [Run]
 Filename: "{app}\Twist.exe"; Description: "{cm:LaunchProgram,TWIST Console}"; Flags: nowait postinstall skipifsilent
@@ -122,6 +127,23 @@ begin
       'This update applies to TWIST Console {#BaseVersion} or newer; ' + V + ' is installed. Install TWIST-Console-{#AppVersion}-setup.exe (full installer).', mbError, MB_OK, IDOK);
     Result := False;
   end;
+end;
+
+// CW (libcw, cwd): installed already, or chosen at the installation (the
+// components it recorded), or an installation older than 1.1.0, which
+// did not offer it
+function CwWanted: Boolean;
+var
+  C: String;
+begin
+  Result := FileExists(ExpandConstant('{app}\libcw.dll'));
+  if Result then Exit;
+  if VersionNumber(InstalledVersion()) < VersionNumber('1.1.0') then begin Result := True; Exit; end;
+  C := '';
+  if not RegQueryStringValue(HKCU, UninstKey, 'Inno Setup: Selected Components', C) then
+    if not RegQueryStringValue(HKLM64, UninstKey, 'Inno Setup: Selected Components', C) then
+      RegQueryStringValue(HKLM32, UninstKey, 'Inno Setup: Selected Components', C);
+  Result := Pos(',cw', ',' + C) > 0;
 end;
 
 // the program asked for its own update (Services/Updates.cs): start it again

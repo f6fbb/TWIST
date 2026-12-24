@@ -4,12 +4,12 @@
 ;   iscc /DAppVersion=1.0.0 /DNumVersion=1.0.0 /DSrc=<dist> installer\twist-console.iss
 ; with in <dist>:
 ;   app\        Twist.exe (self-contained), libtwcore.dll, libtwist.dll,
-;               libopera.dll, libpi4.dll and their DLLs, hamlib\
-;   outils\     twistd, operad, pi4d and their DLLs
+;               libopera.dll, libpi4.dll, libcw.dll and their DLLs, hamlib\
+;   outils\     twistd, operad, pi4d, cwd and their DLLs
 ;   TESTEURS.txt  docs/TESTEURS.md in UTF-8 with a BOM (accents shown right)
 ;
 ; Components: TWIST Console with TWIST S and TWIST L, always; OPERA
-; (libopera, operad) and PI4 (libpi4, pi4d), checked by default - the
+; (libopera, operad), PI4 (libpi4, pi4d) and CW (libcw, cwd), checked by default - the
 ; program shows only the protocols whose library is installed. Reinstalled
 ; without one, its files are removed.
 ;
@@ -70,10 +70,11 @@ Name: "custom"; Description: "{cm:CustomInstall}"; Flags: iscustom
 Name: "main"; Description: "TWIST Console (TWIST S, TWIST L)"; Types: full custom; Flags: fixed
 Name: "opera"; Description: "OPERA"; Types: full
 Name: "pi4"; Description: "PI4"; Types: full
+Name: "cw"; Description: "CW"; Types: full
 
 [CustomMessages]
-fr.FullInstall=Installation complète (TWIST, OPERA, PI4)
-en.FullInstall=Full installation (TWIST, OPERA, PI4)
+fr.FullInstall=Installation complète (TWIST, OPERA, PI4, CW)
+en.FullInstall=Full installation (TWIST, OPERA, PI4, CW)
 fr.CustomInstall=Installation personnalisée
 en.CustomInstall=Custom installation
 
@@ -81,12 +82,16 @@ en.CustomInstall=Custom installation
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#Src}\app\*"; DestDir: "{app}"; Excludes: "libopera.dll,libpi4.dll"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: main
+Source: "{#Src}\app\*"; DestDir: "{app}"; Excludes: "libopera.dll,libpi4.dll,libcw.dll"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: main
 Source: "{#Src}\app\libopera.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: opera
 Source: "{#Src}\app\libpi4.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: pi4
-Source: "{#Src}\outils\*"; DestDir: "{app}\outils"; Excludes: "operad.exe,pi4d.exe"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: main
+Source: "{#Src}\app\libcw.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: cw
+Source: "{#Src}\outils\*"; DestDir: "{app}\outils"; Excludes: "operad.exe,pi4d.exe,cwd.exe"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: main
 Source: "{#Src}\outils\operad.exe"; DestDir: "{app}\outils"; Flags: ignoreversion; Components: opera
 Source: "{#Src}\outils\pi4d.exe"; DestDir: "{app}\outils"; Flags: ignoreversion; Components: pi4
+Source: "{#Src}\outils\cwd.exe"; DestDir: "{app}\outils"; Flags: ignoreversion; Components: cw
+; the CW network's weights (DeepCW, in libcw.dll): its MIT licence
+Source: "..\third_party\deepcw\LICENSE"; DestDir: "{app}"; DestName: "LICENSE-DeepCW.txt"; Flags: ignoreversion; Components: cw
 Source: "{#Src}\TESTEURS.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\CREDITS.md"; DestDir: "{app}"; Flags: ignoreversion
@@ -99,6 +104,9 @@ Type: files; Name: "{app}\libopera.dll"; Components: not opera
 Type: files; Name: "{app}\outils\operad.exe"; Components: not opera
 Type: files; Name: "{app}\libpi4.dll"; Components: not pi4
 Type: files; Name: "{app}\outils\pi4d.exe"; Components: not pi4
+Type: files; Name: "{app}\libcw.dll"; Components: not cw
+Type: files; Name: "{app}\LICENSE-DeepCW.txt"; Components: not cw
+Type: files; Name: "{app}\outils\cwd.exe"; Components: not cw
 ; over TWIST-OOK: the engine of one library, its tools, guide and shortcuts
 Type: files; Name: "{app}\outils\twistenc.exe"
 Type: files; Name: "{app}\outils\twistlive.exe"

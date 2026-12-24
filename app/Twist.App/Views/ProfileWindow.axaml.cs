@@ -12,14 +12,18 @@ namespace Twist.App.Views;
 public partial class ProfileWindow : Window
 {
     Func<string, bool, string?>? _check;
+    Func<string, bool, bool, string?>? _create;
 
     public ProfileWindow() => InitializeComponent();
 
-    public static ProfileWindow New(string current, Func<string, bool, string?> create)
+    // create(name, copy of the current one, with its memories)
+    public static ProfileWindow New(string current, int memories, Func<string, bool, bool, string?> create)
     {
-        var w = new ProfileWindow { Title = L.T("Nouveau profil"), _check = create };
+        var w = new ProfileWindow { Title = L.T("Nouveau profil"), _create = create };
         w.Heading.Text = L.T("Nouveau profil");
         w.FromCopy.Content = L.F("une copie de « {0} » (carte son, radio, décodage, balise)", current);
+        w.WithMemories.IsVisible = memories > 0;
+        w.WithMemories.Content = L.F("avec ses mémoires ({0})", memories);
         w.OkButton.Content = L.T("Créer");
         w.Opened += (_, _) => w.NameBox.Focus();
         return w;
@@ -64,7 +68,9 @@ public partial class ProfileWindow : Window
 
     void OnOk(object? sender, RoutedEventArgs e)
     {
-        var why = _check?.Invoke(NameBox.Text ?? "", FromCopy.IsChecked == true);
+        var why = _create is not null
+            ? _create(NameBox.Text ?? "", FromCopy.IsChecked == true, FromCopy.IsChecked == true && WithMemories.IsChecked == true)
+            : _check?.Invoke(NameBox.Text ?? "", FromCopy.IsChecked == true);
         if (why is null) { Close(true); return; }
         ErrorText.Text = why;
         ErrorText.IsVisible = true;

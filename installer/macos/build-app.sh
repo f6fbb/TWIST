@@ -8,7 +8,7 @@
 # TWIST Console.app/Contents/
 #   Info.plist        name, version, minimum macOS, why the microphone
 #   MacOS/Twist       the application (.NET, self-contained) and its libraries
-#                     (libtwcore, libtwist, libopera, libpi4 .dylib)
+#                     (libtwcore, libtwist, libopera, libpi4, libcw .dylib)
 #   MacOS/hamlib/     rigctld, rigctl
 #   MacOS/            also the user's guide (PDF, Word) and the testers' guide
 #   Resources/        icon
@@ -21,16 +21,17 @@ VER=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' app/Twist.App/Twist.App.cspr
 # the engine: FFTW and PortAudio linked in (static), CoreAudio frameworks
 make clean >/dev/null
 installer/macos/make.sh "$DEPS"
-otool -L libtwcore.dylib libtwist.dylib libopera.dylib libpi4.dylib
+otool -L libtwcore.dylib libtwist.dylib libopera.dylib libpi4.dylib libcw.dylib
 
 APP="dist/TWIST Console.app"
 rm -rf dist && mkdir -p "$APP/Contents/MacOS/hamlib" "$APP/Contents/Resources"
 dotnet publish app/Twist.App -c Release -r osx-x64 --self-contained true -nologo -o "$APP/Contents/MacOS"
-cp libtwcore.dylib libtwist.dylib libopera.dylib libpi4.dylib "$APP/Contents/MacOS/"
+cp libtwcore.dylib libtwist.dylib libopera.dylib libpi4.dylib libcw.dylib "$APP/Contents/MacOS/"
 cp "$DEPS/bin/rigctld" "$DEPS/bin/rigctl" "$APP/Contents/MacOS/hamlib/"
 cp "$DEPS"/COPYING* "$DEPS"/README "$APP/Contents/MacOS/hamlib/" 2>/dev/null || true
 cp docs/TESTEURS.md "$APP/Contents/MacOS/TESTEURS.txt"
 cp LICENSE CREDITS.md "$APP/Contents/MacOS/"
+cp third_party/deepcw/LICENSE "$APP/Contents/MacOS/LICENSE-DeepCW.txt"
 cp docs/TWIST-Console-Guide-utilisateur.pdf docs/TWIST-Console-Guide-utilisateur.docx "$APP/Contents/MacOS/"
 sed "s/@VERSION@/$VER/g" installer/macos/Info.plist > "$APP/Contents/Info.plist"
 python3 installer/macos/icns.py app/Twist.App/Assets/twist.ico "$APP/Contents/Resources/twist.icns"
