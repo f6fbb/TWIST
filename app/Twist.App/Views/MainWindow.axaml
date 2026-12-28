@@ -245,7 +245,7 @@
           <TextBlock Classes="muted" FontSize="12" Text="{Binding FooterSource}" />
           <TextBlock Classes="muted" FontSize="12" Text="{Binding FooterZone}" />
           <TextBlock Classes="proto cw" FontSize="12" Text="{Binding FooterCw}" IsVisible="{Binding FooterCw, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                     ToolTip.Tip="Le CW des balises s'accumule sur plusieurs cycles (environ 10 minutes) avant d'être sûr" />
+                     ToolTip.Tip="CW des balises : un signal bien audible est donné après deux lectures ; un signal faible, après plusieurs cycles additionnés (quelques minutes)" />
           <TextBlock Classes="muted" FontSize="12" Text="{Binding FooterCat}" />
           <TextBlock Classes="muted" FontSize="12" Text="{Binding FooterCsv}" TextTrimming="CharacterEllipsis" />
         </WrapPanel>

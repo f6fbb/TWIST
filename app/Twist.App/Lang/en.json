@@ -709,7 +709,7 @@
   "CW : {0} (sûr, {1:HH:mm}) · {2} · {3}": "CW: {0} (sure, {1:HH:mm}) · {2} · {3}",
   "CW : lecture {0} (incertain) · {1} · {2}": "CW: reading {0} (not sure) · {1} · {2}",
   "CW : en attente d'audio": "CW: waiting for audio",
-  "Le CW des balises s'accumule sur plusieurs cycles (environ 10 minutes) avant d'être sûr": "The CW of beacons builds up over several cycles (about 10 minutes) before it is sure",
+  "CW des balises : un signal bien audible est donné après deux lectures ; un signal faible, après plusieurs cycles additionnés (quelques minutes)": "CW of beacons: a well audible signal is given after two readings; a weak one, after several cycles added up (a few minutes)",
   "Décodeur CW des balises (cycles additionnés, syntaxe indicatif + locator) : F6FBB.": "CW decoder of beacons (cycles added up, callsign + locator syntax): F6FBB.",
   "Bibliothèques : libtwcore, libtwist {0} (API {1}) ; libopera {2} ; libpi4 {3} ; libcw {4}": "Libraries: libtwcore, libtwist {0} (API {1}); libopera {2}; libpi4 {3}; libcw {4}",
   "CW (balises)": "CW (beacons)",
