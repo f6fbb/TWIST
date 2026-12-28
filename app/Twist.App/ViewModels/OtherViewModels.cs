@@ -323,8 +323,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         Profiles = new(_cfg.Profiles.Select(x => x.Name));
         _profile = p.Name;
 
-        _callsign = p.Callsign ?? "";                       // (the profile's: LoadProfile)
-        _locator = p.Locator ?? "";
+        _callsign = p.Callsign ?? _cfg.Station.Callsign ?? "";      // (the profile's: LoadProfile)
+        _locator = p.Locator ?? _cfg.Station.Locator ?? "";
         _knownCalls = _cfg.Station.KnownCalls;
         _locatorLookup = _cfg.Station.LocatorLookup;
 
@@ -375,8 +375,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     void LoadProfile(ProfileSettings p)
     {
-        Callsign = p.Callsign ?? "";
-        Locator = p.Locator ?? "";
+        Callsign = p.Callsign ?? _cfg.Station.Callsign ?? "";
+        Locator = p.Locator ?? _cfg.Station.Locator ?? "";
         // "" (the default device) first, then the devices; a saved device
         // that is not there now stays in the list, marked absent
         InputDevices = Devices(_inputs, p.Audio.Input);

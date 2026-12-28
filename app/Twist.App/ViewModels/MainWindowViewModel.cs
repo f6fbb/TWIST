@@ -73,8 +73,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     bool _loading = true;                 // filling the fields from the settings: no write-back
 
     // station
-    public string Callsign => _cfg.Current.Callsign ?? "";      // (the profile's)
-    public string Locator => _cfg.Current.Locator ?? "";
+    // the profile's (not set yet - settings built in code: the station's)
+    public string Callsign => _cfg.Current.Callsign ?? _cfg.Station.Callsign ?? "";
+    public string Locator => _cfg.Current.Locator ?? _cfg.Station.Locator ?? "";
     public string ProfileText => Callsign == "" ? L.T("indicatif à régler (Fichier › Réglages)")
                                                 : Locator == "" ? Callsign : $"{Callsign} · {Locator}";
 
