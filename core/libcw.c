@@ -228,6 +228,27 @@ static void nn_add(cwl_decoder *d, int z, const char *c, double t, double t1)
     d->z[z].log[k].clean = 0; d->z[z].log[k].src = 1;
 }
 
+/* the network reads a locator cut in two: "F5ZAL JN 12LL", every time,
+ * where the beacon keys a plain letter gap between N and 1 (measured on
+ * F5ZAL, 18/12 and 28/12). Put back together, in place: two letters A-R,
+ * a space, two digits (then two letters A-X or not), a word's end. */
+static int nn_join_locators(char *text, double *tm, int nt)
+{
+    for (int i = 0; i + 5 <= nt; i++) {
+        if (i > 0 && text[i - 1] != ' ') continue;
+        char a = text[i], b = text[i + 1];
+        if (a < 'A' || a > 'R' || b < 'A' || b > 'R' || text[i + 2] != ' ') continue;
+        if (!(text[i + 3] >= '0' && text[i + 3] <= '9' && text[i + 4] >= '0' && text[i + 4] <= '9')) continue;
+        int e = i + 5;
+        if (e + 1 < nt && text[e] >= 'A' && text[e] <= 'X' && text[e + 1] >= 'A' && text[e + 1] <= 'X') e += 2;
+        if (e < nt && text[e] != ' ') continue;
+        memmove(text + i + 2, text + i + 3, nt - (i + 3) + 1);
+        memmove(tm + i + 2, tm + i + 3, sizeof(double) * (nt - (i + 3)));
+        nt--;
+    }
+    return nt;
+}
+
 static void nn_copies(cwl_decoder *d, int z, char *text, const double *tm, int nt)
 {
     int wa[4096], wz[4096], nw = 0;
@@ -367,6 +388,7 @@ TWL_API int cwl_decode(cwl_decoder *d, const cwl_settings_t *s, twl_spot_t *spot
             if (!nnt || !tm) rc = -1;
             else {
                 int nt = cwnn_track_text(k, nnt, tm, NT);
+                nt = nn_join_locators(nnt, tm, nt);
                 int j = 0;                                  /* its copies: the old ones out */
                 for (int i = 0; i < d->z[zi].nlog; i++) if (d->z[zi].log[i].src != 1) d->z[zi].log[j++] = d->z[zi].log[i];
                 d->z[zi].nlog = j;

@@ -203,6 +203,10 @@ if printf '%s\n' "$out" | grep " CW  : " | grep -qv "F5ZZO JN12AX"; then bad "cw
 # two cycles, sure - given at once (not after another decode, 30 s later)
 out=$(./cwd -f 1500 -t 200 -T 120000 tests/real/cw_f1zsa_1502.wav 2>&1)
 expect "cwd: real recording F1ZSA, 120 s, sure from its cycles" "$out" " 1502 CW  : F1ZSA IN95VO$"
+# F5ZAL weak (144.4891 MHz, 2026-12-28), 1514 Hz: the network reads its
+# locator cut in two, "JN 12LL" (a plain letter gap keyed there): joined
+out=$(./cwd -E 3 -L -f 1500 -t 200 -T 120000 tests/real/cw_f5zal_weak.wav 2>&1 | tail -1)
+expect "cwd: F5ZAL weak, the locator in one piece (the network)" "$out" "F5ZAL JN12LL "
 out=$(./cwd -a -T 120000 tests/real/carrier_772.wav 2>&1)
 if printf '%s\n' "$out" | grep -q " : "; then bad "cwd: a carrier alone, nothing"; printf '%s\n' "$out" | sed 's/^/      /'; else ok "cwd: a carrier alone, nothing"; fi
 

@@ -10,6 +10,18 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.15] - 2026-12-28
+
+A test version (not published as a Release).
+
+### CW of beacons
+- The network read F5ZAL's locator cut in two, "JN 12LL", every time
+  (the beacon keys a plain letter gap there: measured), so its copies
+  were not counted: a locator in two pieces (two letters, a space, two
+  digits and two letters or not) is put back together, in the CW band
+  too.
+- A new real recording in the tests (F5ZAL weak, 28/12).
+
 ## [1.1.0-beta.14] - 2026-12-24
 
 A test version (not published as a Release).
