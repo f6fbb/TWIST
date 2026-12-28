@@ -323,8 +323,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         Profiles = new(_cfg.Profiles.Select(x => x.Name));
         _profile = p.Name;
 
-        _callsign = _cfg.Station.Callsign;
-        _locator = _cfg.Station.Locator;
+        _callsign = p.Callsign ?? "";                       // (the profile's: LoadProfile)
+        _locator = p.Locator ?? "";
         _knownCalls = _cfg.Station.KnownCalls;
         _locatorLookup = _cfg.Station.LocatorLookup;
 
@@ -375,6 +375,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     void LoadProfile(ProfileSettings p)
     {
+        Callsign = p.Callsign ?? "";
+        Locator = p.Locator ?? "";
         // "" (the default device) first, then the devices; a saved device
         // that is not there now stays in the list, marked absent
         InputDevices = Devices(_inputs, p.Audio.Input);
@@ -593,11 +595,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         var cur = c.Profiles.First(x => x.Name == _editing);
         StoreProfile(cur);
 
-        c.Station.Callsign = Callsign.Trim().ToUpperInvariant();
-        c.Station.Locator = Locator.Trim().ToUpperInvariant();
-        if (c.Station.Callsign != "" && !Regex.IsMatch(c.Station.Callsign, "^[A-Z0-9/]{3,12}$"))
+        // (the callsign and the locator: the profile's, stored with it)
+        if (cur.Callsign != "" && !Regex.IsMatch(cur.Callsign!, "^[A-Z0-9/]{3,12}$"))
             _bad ??= (0, L.T("Indicatif : lettres, chiffres et / seulement"));
-        if (c.Station.Locator != "" && Maidenhead.Center(c.Station.Locator) is null)
+        if (cur.Locator != "" && Maidenhead.Center(cur.Locator!) is null)
             _bad ??= (0, L.T("Locator : 4 ou 6 caractères, par exemple JN12 ou JN12AX"));
         c.Station.KnownCalls = LocatorBook.FormatList(LocatorBook.ParseList(KnownCalls));
         c.Station.LocatorLookup = LocatorLookup;
@@ -634,12 +635,16 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_bad is { } b) { Tab = b.Item1; Error = b.Item2; return null; }
         Error = "";
         c.Profile = cur.Name;
+        c.Station.Callsign = cur.Callsign ?? "";            // (as in the file: those of the profile in use)
+        c.Station.Locator = cur.Locator ?? "";
         return c.Clone();
     }
 
     // the fields of the profile tabs into p (checked: _bad)
     void StoreProfile(ProfileSettings p)
     {
+        p.Callsign = Callsign.Trim().ToUpperInvariant();
+        p.Locator = Locator.Trim().ToUpperInvariant();
         p.Audio.Input = Device(InputDevice);
         p.Audio.Output = Device(OutputDevice);
         p.Audio.TxLevel = Math.Round(TxLevel);

@@ -64,6 +64,8 @@
             <StackPanel Classes="field"><TextBlock Text="Indicatif" /><TextBox Classes="mono" Text="{Binding Callsign}" /></StackPanel>
             <StackPanel Classes="field" Grid.Column="1"><TextBlock Text="Locator (4 ou 6 caractères)" /><TextBox Classes="mono" Text="{Binding Locator}" /></StackPanel>
           </Grid>
+          <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,-8,0,0"
+                     Text="L'indicatif et le locator sont ceux du profil (F1HDI chez soi, F1HDI/P en portable…) ; la liste ci-dessous est commune à tous les profils." />
           <StackPanel Classes="field">
             <TextBlock Text="Indicatifs connus (recherche approfondie), séparés par des virgules" />
             <TextBox Classes="mono" Text="{Binding KnownCalls}" TextWrapping="Wrap" AcceptsReturn="False" />

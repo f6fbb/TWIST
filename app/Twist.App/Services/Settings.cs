@@ -75,6 +75,9 @@ public sealed class Settings
     // leaves a half-written file.
     public void Save(string path)
     {
+        // (Station keeps those of the profile in use: read by older versions)
+        Station.Callsign = Current.Callsign ?? Station.Callsign;
+        Station.Locator = Current.Locator ?? Station.Locator;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
@@ -103,8 +106,10 @@ public sealed class Settings
             p.Memories.RemoveAll(m => m is null || !(m.FrequencyMHz > 0));
             foreach (var m in p.Memories) m.Name ??= "";
             p.Name ??= "Station";
+            p.Callsign ??= Station.Callsign ?? "";
+            p.Locator ??= Station.Locator ?? "";
         }
-        if (Profiles.Count == 0) Profiles.Add(new());
+        if (Profiles.Count == 0) Profiles.Add(new() { Callsign = Station.Callsign ?? "", Locator = Station.Locator ?? "" });
         Interface.Window ??= new();
         Interface.Waterfall ??= new();
         Interface.WaterfallWindow ??= new();
@@ -130,6 +135,11 @@ public sealed class ProfileSettings
     public RadioSettings Radio { get; set; } = new();
     public DecodingSettings Decoding { get; set; } = new();
     public BeaconSettings Beacon { get; set; } = new();
+    // the station's callsign and locator in this profile (F1HDI at home,
+    // F1HDI/P on the island...); null in a file of 1.1.0-beta.15 and
+    // before: those of Station then
+    public string? Callsign { get; set; }
+    public string? Locator { get; set; }
     // the stations of this profile: a name and the dial frequency, sent to
     // the radio (CAT) when chosen in the title bar
     public List<MemorySettings> Memories { get; set; } = new();

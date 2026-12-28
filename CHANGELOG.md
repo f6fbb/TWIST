@@ -10,6 +10,18 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0-beta.16] - 2026-12-28
+
+A test version (not published as a Release).
+
+### Profiles
+- The callsign and the locator belong to each profile (F1HDI at home,
+  F1HDI/P portable): they were the station's, one for all profiles, so
+  changing them in one profile changed them in every one. A settings
+  file of before gives every profile the station's; the station's in
+  the file stay those of the profile in use (for older versions). The
+  list of known callsigns stays common to all profiles.
+
 ## [1.1.0-beta.15] - 2026-12-28
 
 A test version (not published as a Release).
