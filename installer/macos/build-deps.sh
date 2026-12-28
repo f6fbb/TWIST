@@ -4,7 +4,7 @@
 # macOS 10.15 (Catalina) at least: the libraries of Homebrew are built
 # for the macOS of the machine that built them and would not load on an
 # older one. FFTW (with its threads part: the planner made thread-safe)
-# ends up inside each library (libtwcore, libtwist, libopera, libpi4),
+# ends up inside each library (libtwcore, libtwist, libopera, libpi4, libcw),
 # PortAudio inside libtwcore.dylib; Hamlib
 # gives rigctld and rigctl, without any library beside them.
 #

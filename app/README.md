@@ -2,7 +2,7 @@
 
 C# .NET 8 + Avalonia 11 (MVVM, CommunityToolkit.Mvvm), over the
 libraries of the engine (`libtwcore`, `libtwist`, and `libopera`,
-`libpi4` when installed: `docs/LIBTWIST.md`) through the C# bindings of
+`libpi4`, `libcw` when installed: `docs/LIBTWIST.md`) through the C# bindings of
 `bindings/csharp/LibTwist.cs`. Specification:
 [`docs/SPECIFICATION.md`](../docs/SPECIFICATION.md).
 
@@ -45,7 +45,7 @@ hand after the Release, with the Certum certificate
 
 ## Optional protocols
 
-OPERA (`libopera`) and PI4 (`libpi4`) are components of the installer,
+OPERA (`libopera`), PI4 (`libpi4`) and CW (`libcw`) are components of the installer,
 checked by default. `ViewModels/Engine.cs` says which libraries are
 there (`Engine.HasClassic`, `Engine.HasPi4`); the protocols whose
 library is absent are hidden from the menus, the toolbar and the

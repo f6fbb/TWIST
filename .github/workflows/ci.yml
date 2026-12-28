@@ -59,7 +59,7 @@ jobs:
             echo "::error title=dotnet test failed::$(grep -E -A12 '^\s*Failed ' dtest.log | head -n 60 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}')"
             exit $rc
           fi
-          cp libtwcore.so libtwist.so libopera.so libpi4.so app/Twist.Screenshots/bin/Release/net8.0/
+          cp libtwcore.so libtwist.so libopera.so libpi4.so libcw.so app/Twist.Screenshots/bin/Release/net8.0/
           rc=0; dotnet app/Twist.Screenshots/bin/Release/net8.0/Twist.Screenshots.dll screenshots /tmp/tw_t1.wav > shots.log 2>&1 || rc=$?
           cat shots.log
           if [ $rc -ne 0 ]; then
@@ -121,6 +121,8 @@ jobs:
           test -f "$HOME/.local/share/applications/twist-console.desktop"
           "$app/outils/operad" -T 120000 tests/real/f5zzo.wav | tee operad.log
           grep -q "F5ZZO" operad.log
+          "$app/outils/cwd" -T 120000 tests/real/cw_f5zzo_weak.wav | tee cwd.log
+          grep -q "CW  : F5ZZO JN12AX" cwd.log
           # the window open for 25 s: timeout ends it (124); any other end
           # is a failure, the log tells why
           rc=0; timeout 25 xvfb-run -a "$HOME/.local/bin/twist-console" > app.log 2>&1 || rc=$?
@@ -144,7 +146,7 @@ jobs:
               apt-get -qq install -y ./$deb >/dev/null
               dpkg -s twist-console | grep -E '^(Status|Version)'
               test -x /usr/bin/twist-console && test -f /usr/share/applications/twist-console.desktop
-              cd /opt/twist-console && ldd libtwcore.so libtwist.so libopera.so libpi4.so outils/twistd | grep 'not found' && exit 1 || true; cd /w
+              cd /opt/twist-console && ldd libtwcore.so libtwist.so libopera.so libpi4.so libcw.so outils/twistd outils/cwd | grep 'not found' && exit 1 || true; cd /w
               /opt/twist-console/outils/operad -T 120000 tests/real/f5zzo.wav | grep F5ZZO
               apt-get -qq remove -y twist-console >/dev/null
               test ! -e /opt/twist-console && test ! -e /usr/bin/twist-console
@@ -235,8 +237,8 @@ jobs:
       - name: Package
         run: |
           mkdir -p dist
-          cp twistd.exe operad.exe pi4d.exe twistenc.exe twistlive.exe libtwcore.dll libtwist.dll libopera.dll libpi4.dll dist/
-          cp core/twltypes.h core/twcore.h core/libtwist.h core/twcl.h core/libpi4.h bindings/csharp/LibTwist.cs dist/
+          cp twistd.exe operad.exe pi4d.exe cwd.exe twistenc.exe twistlive.exe libtwcore.dll libtwist.dll libopera.dll libpi4.dll libcw.dll dist/
+          cp core/twltypes.h core/twcore.h core/libtwist.h core/twcl.h core/libpi4.h core/libcw.h bindings/csharp/LibTwist.cs dist/
           cp /ucrt64/bin/libfftw3-3.dll /ucrt64/bin/libfftw3_threads-3.dll dist/ 2>/dev/null || cp /ucrt64/bin/libfftw3*.dll dist/ || true
           cp /ucrt64/bin/libportaudio*.dll dist/ || true
           for d in libgcc_s_seh-1.dll libwinpthread-1.dll; do [ -f /ucrt64/bin/$d ] && cp /ucrt64/bin/$d dist/; done; true
@@ -295,8 +297,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force tosign | Out-Null
           Copy-Item dist/app/Twist.exe, dist/app/Twist.dll tosign/
-          Copy-Item dist/twistd.exe, dist/operad.exe, dist/pi4d.exe, dist/twistenc.exe, dist/twistlive.exe tosign/
-          Copy-Item dist/libtwcore.dll, dist/libtwist.dll, dist/libopera.dll, dist/libpi4.dll tosign/
+          Copy-Item dist/twistd.exe, dist/operad.exe, dist/pi4d.exe, dist/cwd.exe, dist/twistenc.exe, dist/twistlive.exe tosign/
+          Copy-Item dist/libtwcore.dll, dist/libtwist.dll, dist/libopera.dll, dist/libpi4.dll, dist/libcw.dll tosign/
       - uses: actions/upload-artifact@v4
         id: unsigned-binaries
         if: env.SIGN == 'true'
@@ -338,10 +340,10 @@ jobs:
           $ver = ([xml](Get-Content app/Twist.App/Twist.App.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           $num = $ver -replace '-.*$', ''
           # what the installer takes: the application, the decoders (twistd,
-          # operad, pi4d) with the DLLs they need, the testers' guide
+          # operad, pi4d, cwd) with the DLLs they need, the testers' guide
           New-Item -ItemType Directory -Force dist/outils | Out-Null
-          Copy-Item dist/twistd.exe, dist/operad.exe, dist/pi4d.exe dist/outils/
-          Get-ChildItem dist/*.dll | Where-Object { $_.Name -notmatch '^lib(twcore|twist|opera|pi4)\.dll$' } | Copy-Item -Destination dist/outils/
+          Copy-Item dist/twistd.exe, dist/operad.exe, dist/pi4d.exe, dist/cwd.exe dist/outils/
+          Get-ChildItem dist/*.dll | Where-Object { $_.Name -notmatch '^lib(twcore|twist|opera|pi4|cw)\.dll$' } | Copy-Item -Destination dist/outils/
           Get-Content docs/TESTEURS.md -Encoding utf8 | Set-Content dist/TESTEURS.txt -Encoding utf8BOM
           $iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source
           if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
@@ -452,8 +454,8 @@ jobs:
           $setup = (Get-ChildItem dist/setup/*-setup.exe).FullName
           $dir = "$env:RUNNER_TEMP\twist-console-test"
           Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /DIR=`"$dir`" /LOG=`"$env:RUNNER_TEMP\setup.log`"" -Wait
-          foreach ($f in "Twist.exe", "libtwcore.dll", "libtwist.dll", "libopera.dll", "libpi4.dll", "hamlib\rigctld.exe",
-                         "outils\twistd.exe", "outils\operad.exe", "outils\pi4d.exe", "TESTEURS.txt", "LICENSE", "CREDITS.md", "TWIST-Console-Guide-utilisateur.pdf") {
+          foreach ($f in "Twist.exe", "libtwcore.dll", "libtwist.dll", "libopera.dll", "libpi4.dll", "libcw.dll", "hamlib\rigctld.exe",
+                         "outils\twistd.exe", "outils\operad.exe", "outils\pi4d.exe", "outils\cwd.exe", "TESTEURS.txt", "LICENSE", "CREDITS.md", "TWIST-Console-Guide-utilisateur.pdf") {
             if (-not (Test-Path "$dir\$f")) { Get-Content "$env:RUNNER_TEMP\setup.log" | Select-Object -Last 30; Write-Error "missing after install: $f"; exit 1 }
           }
           & "$dir\outils\operad.exe" tests/real/f5zzo.wav | Tee-Object -FilePath inst.txt
@@ -462,9 +464,14 @@ jobs:
           if (-not (Select-String -Path inst4.txt -Pattern "F5ZZO")) { Write-Error "installed pi4d does not decode"; exit 1 }
           & "$dir\outils\twistd.exe" -h | Select-Object -First 1
           if ($LASTEXITCODE -ne 0) { Write-Error "installed twistd does not run"; exit 1 }
-          # installed again without OPERA nor PI4: their library and decoder removed, TWIST kept
+          & "$dir\outils\cwd.exe" -v
+          if ($LASTEXITCODE -ne 0) { Write-Error "installed cwd does not run"; exit 1 }
+          # the CW network (DeepCW, in C) built by MSVC: a weak beacon only it reads
+          & "$dir\outils\cwd.exe" -T 120000 tests/real/cw_f5zzo_weak.wav | Tee-Object -FilePath instcw.txt
+          if (-not (Select-String -Path instcw.txt -Pattern "CW  : F5ZZO JN12AX")) { Write-Error "installed cwd: F5ZZO JN12AX not read"; exit 1 }
+          # installed again without OPERA, PI4 nor CW: their library and decoder removed, TWIST kept
           Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /DIR=`"$dir`" /COMPONENTS=`"main`" /LOG=`"$env:RUNNER_TEMP\setup2.log`"" -Wait
-          foreach ($f in "libopera.dll", "libpi4.dll", "outils\operad.exe", "outils\pi4d.exe") {
+          foreach ($f in "libopera.dll", "libpi4.dll", "libcw.dll", "outils\operad.exe", "outils\pi4d.exe", "outils\cwd.exe") {
             if (Test-Path "$dir\$f") { Write-Error "still there without its component: $f"; exit 1 }
           }
           foreach ($f in "libtwcore.dll", "libtwist.dll", "outils\twistd.exe") {
@@ -477,7 +484,7 @@ jobs:
             Remove-Item "$dir\Twist.dll", "$dir\TWIST-Console-Guide-utilisateur.pdf"
             $u = Start-Process $upd.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /LOG=`"$env:RUNNER_TEMP\update.log`"" -Wait -PassThru
             if ($u.ExitCode -ne 0 -or -not (Test-Path "$dir\Twist.dll") -or -not (Test-Path "$dir\TWIST-Console-Guide-utilisateur.pdf")) { Get-Content "$env:RUNNER_TEMP\update.log" | Select-Object -Last 30; Write-Error "update not applied over the installation"; exit 1 }
-            if ((Test-Path "$dir\libopera.dll") -or (Test-Path "$dir\outils\pi4d.exe")) { Write-Error "the update brought back a protocol not installed"; exit 1 }
+            if ((Test-Path "$dir\libopera.dll") -or (Test-Path "$dir\outils\pi4d.exe") -or (Test-Path "$dir\libcw.dll")) { Write-Error "the update brought back a protocol not installed"; exit 1 }
             Write-Host "update over the installation OK"
           }
           Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
@@ -490,9 +497,10 @@ jobs:
             if ($u.ExitCode -eq 0) { Write-Error "update accepted without an installation"; exit 1 }
             Write-Host "update refused without an installation: OK (exit code $($u.ExitCode))"
           }
-      # the installers (45 MB): for main only, two days
+      # the installers (45 MB): main and pull requests (to try a branch
+      # before it is merged; unsigned there), two days
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
         continue-on-error: true
         with:
           name: twist-console-setup
@@ -511,9 +519,10 @@ jobs:
           $c.Close(); Stop-Process -Id $p.Id
           Write-Host "f=$f T1=$t1 T0=$t0"
           if ([double]$f -le 0 -or $t1 -ne "RPRT 0" -or $t0 -ne "RPRT 0") { Write-Error "rigctld does not answer as expected"; exit 1 }
-      # the command-line tools and the library (a few MB): main, 7 days
+      # the command-line tools and the library (a few MB): main and pull
+      # requests (to try a branch before it is merged), 7 days
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
         continue-on-error: true
         with:
           name: twist-windows-x64
@@ -549,7 +558,7 @@ jobs:
           }
           if ($env:SIGN -eq 'true') { $signed = "The Windows programs and installers are signed (free code signing provided by SignPath.io, certificate by SignPath Foundation)." }
           else { $signed = "The programs are not signed: if Windows SmartScreen stops the installer, 'More info' then 'Run anyway'; see the README, 'Security warnings at installation'." }
-          $notes = "TWIST Console $ver`n`n- **Windows** 10 / 11 (64 bits): download and run **TWIST-Console-$ver-setup.exe**.$update`n- **macOS** 10.15 or later (Intel): **TWIST-Console-$ver-mac-intel.dmg** (added a few minutes after the Windows installer); the first time, allow it to open (README, 'Security warnings at installation').`n- **Linux** (x86-64): Debian, Ubuntu, Mint (Ubuntu 22.04, Debian 12 or later): **TWIST-Console-$ver-linux-amd64.deb**, installed with ``sudo apt install ./TWIST-Console-$ver-linux-amd64.deb`` (apt installs what it needs). Other distributions: **TWIST-Console-$ver-linux-x64.tar.gz**, extract it and run ``./install.sh`` (it tells which system packages are missing); or build from the sources (README, Build).`n`nThe command-line decoders of WAV files, **twistd** (TWIST), **operad** (OPERA) and **pi4d** (PI4), come with TWIST Console in its ``outils`` folder (Windows installer, Linux packages); ``-h`` lists their options. The user's guide (French) is attached as PDF. $signed`n`n## Changes`n" + $m.Groups[1].Value
+          $notes = "TWIST Console $ver`n`n- **Windows** 10 / 11 (64 bits): download and run **TWIST-Console-$ver-setup.exe**.$update`n- **macOS** 10.15 or later (Intel): **TWIST-Console-$ver-mac-intel.dmg** (added a few minutes after the Windows installer); the first time, allow it to open (README, 'Security warnings at installation').`n- **Linux** (x86-64): Debian, Ubuntu, Mint (Ubuntu 22.04, Debian 12 or later): **TWIST-Console-$ver-linux-amd64.deb**, installed with ``sudo apt install ./TWIST-Console-$ver-linux-amd64.deb`` (apt installs what it needs). Other distributions: **TWIST-Console-$ver-linux-x64.tar.gz**, extract it and run ``./install.sh`` (it tells which system packages are missing); or build from the sources (README, Build).`n`nThe command-line decoders of WAV files, **twistd** (TWIST), **operad** (OPERA) **pi4d** (PI4) and **cwd** (CW beacons), come with TWIST Console in its ``outils`` folder (Windows installer, Linux packages); ``-h`` lists their options. The user's guide (French) is attached as PDF. $signed`n`n## Changes`n" + $m.Groups[1].Value
           Set-Content notes.md $notes -Encoding utf8
           $setup = (Get-ChildItem dist/setup/*.exe).FullName
           gh release upload $tag $setup dist/setup/latest.json docs/TWIST-Console-Guide-utilisateur.pdf --clobber  # (latest.json: step above)

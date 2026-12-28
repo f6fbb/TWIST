@@ -38,7 +38,7 @@ install:
 | **Linux** Debian, Ubuntu, Mint… (x86-64; Ubuntu 22.04, Debian 12 or later) | `TWIST-Console-<version>-linux-amd64.deb`: `sudo apt install ./TWIST-Console-<version>-linux-amd64.deb` installs it with what it needs (FFTW, PortAudio; Hamlib recommended); menu entry and `twist-console` command; `sudo apt remove twist-console` removes it. |
 | **Linux**, other distributions (x86-64) | `TWIST-Console-<version>-linux-x64.tar.gz`: extract it, then `./install.sh` (menu entry and `twist-console` command, no root rights needed); it tells which system packages are missing and how to install them. Or built from the sources, see [Build](#build). |
 
-The decoders `twistd`, `operad` and `pi4d` come with the Windows
+The decoders `twistd`, `operad`, `pi4d` and `cwd` come with the Windows
 installer and the Linux packages (`outils` folder), and are built by
 `make` on Linux and macOS.
 The Windows installer is signed (*Open Source Developer Jean-Paul
@@ -56,13 +56,13 @@ OPERA, PI4 frames, CW, carrier). Its user's guide (French) is
 [`docs/TWIST-Console-Guide-utilisateur.pdf`](docs/TWIST-Console-Guide-utilisateur.pdf);
 the sources are in [`app/`](app/README.md).
 
-At installation, OPERA and PI4 are two components, checked by
+At installation, OPERA, PI4 and CW are three components, checked by
 default: TWIST is always installed; the application shows only the
 protocols whose library is there.
 
 ## Libraries and decoders
 
-The engine is four C libraries, the three protocols independent of each
+The engine is five C libraries, the protocols independent of each
 other ([`docs/LIBTWIST.md`](docs/LIBTWIST.md)):
 
 | Library | Header | Content |
@@ -71,14 +71,16 @@ other ([`docs/LIBTWIST.md`](docs/LIBTWIST.md)):
 | `libtwist` | `core/libtwist.h` | TWIST S and TWIST L: decoder and encoder |
 | `libopera` | `core/twcl.h` | the classic OPERA frame: decoder (with the deep search for known callsigns) and encoder |
 | `libpi4` | `core/libpi4.h` | PI4: decoder and encoder |
+| `libcw` | `core/libcw.h` | the CW of beacons that also send a long carrier in each cycle (TWIST-Keyer, FbBalise): decoder, the copies added up over the cycles |
 
-and three command-line decoders, one per protocol, reading a WAV file
-(SSB audio or I/Q):
+and four command-line decoders, one per protocol, reading a WAV file
+(SSB audio or I/Q; `cwd`: SSB audio):
 
 ```
 twistd  [options] file.wav     TWIST S, TWIST L
 operad  [options] file.wav     OPERA (classic frame)
 pi4d    [options] file.wav     PI4
+cwd     [options] file.wav     CW of beacons (several minutes: the cycles are added up)
 ```
 
 ```
@@ -89,6 +91,9 @@ $ operad -T 120000 beacon.wav
 120000 -21  1.5 1520 OPERA 05 : F5ZZO
 $ pi4d -T 120000 pi4.wav
 120000 -11  1.4  798 : F5ZZO
+$ cwd -T 120000 keyer.wav
+120000 -17  78.4  800 CW+ : 11.7V
+120000 -17 502.5  800 CW  : F5ZZO JN03XX
 ```
 
 `-h` lists the options of each. Each decoder has its own version, raised only when it changes (`-V`; `-v` also shows the version of TWIST Console it comes with). Details: [`docs/RECEIVER.md`](docs/RECEIVER.md).
@@ -98,7 +103,7 @@ $ pi4d -T 120000 pi4.wav
 | Path | Content |
 |---|---|
 | `core/` | the engine (C, FFTW3): common signal processing, the three protocols, the libraries' API |
-| `cli/` | `twistd` and `operad` (one source), `pi4d`, `twistenc` (frame chips or symbols, `-w` audio), `twistlive` (continuous decoder and transmitter on the command line) |
+| `cli/` | `twistd` and `operad` (one source), `pi4d`, `cwd`, `twistenc` (frame chips or symbols, `-w` audio), `twistlive` (continuous decoder and transmitter on the command line) |
 | `bindings/csharp/` | C# declarations of the libraries, and a console demo |
 | `app/` | TWIST Console (C# .NET 8 + Avalonia), see [`app/README.md`](app/README.md) |
 | `installer/` | Windows (Inno Setup) and macOS packaging |
@@ -113,7 +118,7 @@ Linux:
 
 ```
 sudo apt install build-essential libfftw3-dev portaudio19-dev pkg-config
-make                 # twistd, operad, pi4d, twistenc, twistlive + the four libraries
+make                 # twistd, operad, pi4d, cwd, twistenc, twistlive + the five libraries
 make test            # self-checking suite
 sudo make install    # /usr/local/bin, lib, include
 

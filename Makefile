@@ -7,8 +7,8 @@
 #   Debian/Ubuntu:  sudo apt install portaudio19-dev pkg-config
 #   MSYS2 (UCRT64): pacman -S mingw-w64-ucrt-x86_64-portaudio mingw-w64-ucrt-x86_64-pkgconf
 #
-#   make              # twistd, operad, pi4d, twistenc, twistlive + the libraries
-#                     # (libtwcore, libtwist, libopera, libpi4)
+#   make              # twistd, operad, pi4d, cwd, twistenc, twistlive + the
+#                     # libraries (libtwcore, libtwist, libopera, libpi4, libcw)
 #   make PORTAUDIO=0  # without live audio (twistlive then only replays files)
 #   make test         # self-checking test suite (tests/run_tests.sh)
 #   make tests        # every test / measurement program
@@ -29,7 +29,7 @@ B        = build
 # The libraries of TWIST Console (core/twltypes.h): libtwcore (audio,
 # transmission, no protocol), and one library per protocol - libtwist
 # (TWIST S, TWIST L), libopera (the classic frame, its users' name for
-# it) and libpi4 - each with the common signal processing compiled in,
+# it), libpi4 and libcw (CW beacons) - each with the common signal processing compiled in,
 # none depending on another. Built position-independent; only their
 # own API is exported (-fvisibility=hidden, TWL_API).
 UNAME := $(shell uname -s 2>/dev/null)
@@ -52,7 +52,8 @@ LIBCORE  = libtwcore$(SO)
 LIBTW    = libtwist$(SO)
 LIBCL    = libopera$(SO)
 LIBP4    = libpi4$(SO)
-LIBS_ALL = $(LIBCORE) $(LIBTW) $(LIBCL) $(LIBP4)
+LIBCW    = libcw$(SO)
+LIBS_ALL = $(LIBCORE) $(LIBTW) $(LIBCL) $(LIBP4) $(LIBCW)
 
 PREFIX  ?= /usr/local
 DESTDIR ?=
@@ -91,15 +92,19 @@ CORE_O   = $(B)/twcore.o $(B)/twtx.o $(B)/twaudio.o $(B)/twscan.o $(B)/twbb.o
 TW_O     = $(B)/libtwist.o $(PIPE_TW) $(TWIST) $(COMMON)
 CL_O     = $(B)/twcl.o $(PIPE_CL) $(CLASSIC) $(COMMON)
 P4_O     = $(B)/libpi4.o $(PIPE_P4) $(PI4) $(COMMON)
-$(B)/twcore.o $(B)/libtwist.o $(B)/twcl.o $(B)/libpi4.o: CFLAGS += -DTWL_BUILD
+# CW: its own decoder (cwdec.c), and twbb.c for the FFTW lock
+CW_O     = $(B)/libcw.o $(B)/cwdec.o $(B)/cwnn.o $(B)/cwnn_weights.o $(B)/twbb.o
+$(B)/twcore.o $(B)/libtwist.o $(B)/twcl.o $(B)/libpi4.o $(B)/libcw.o: CFLAGS += -DTWL_BUILD
+# cwd links libcw's objects (not the DLL): its API not imported
+$(B)/cwd.o: CFLAGS += -DTWL_STATIC
 # Everything at once: the test programs (one pipeline for the three)
 ALL_O    = $(PIPE_ALL) $(CLASSIC) $(TWIST) $(PI4) $(COMMON)
 
 TESTS   = tests/test_encoder tests/test_e2e tests/snr_sweep tests/snr_agc tests/test_threads tests/deep_shadow tests/pi4_test tests/false_alarm \
           tests/deep_calib tests/gen_test_wav tests/gen_twins tests/spread_sweep tests/gen_wide \
-          tests/interf tests/tw_sweep tests/pad_riff tests/test_libs tests/test_tx tests/test_audio firmware/test_twist_encoder
+          tests/interf tests/tw_sweep tests/pad_riff tests/test_libs tests/test_tx tests/test_audio tests/gen_cw tests/cwnn_check firmware/test_twist_encoder
 
-all: twistd operad pi4d twistenc twistlive $(LIBS_ALL)
+all: twistd operad pi4d cwd twistenc twistlive $(LIBS_ALL)
 
 $(LIBCORE): $(CORE_O)
 	$(CC) $(LIB_LDFLAGS) -o $@ $^ $(LIBS) $(AUDIO_LIBS)
@@ -109,6 +114,8 @@ $(LIBCL): $(CL_O)
 	$(CC) $(LIB_LDFLAGS) -o $@ $^ $(LIBS)
 $(LIBP4): $(P4_O)
 	$(CC) $(LIB_LDFLAGS) -o $@ $^ $(LIBS)
+$(LIBCW): $(CW_O)
+	$(CC) $(LIB_LDFLAGS) -o $@ $^ $(LIBS)
 
 # The decoders: one source for twistd and operad (cli/twistd.c, built
 # with its protocol), pi4d its own; each with its library's objects
@@ -117,6 +124,8 @@ twistd: $(B)/tw/twistd.o $(PIPE_TW) $(TWIST) $(COMMON)
 operad: $(B)/cl/twistd.o $(PIPE_CL) $(CLASSIC) $(COMMON)
 	$(CC) -o $@ $^ $(LIBS)
 pi4d: $(B)/pi4d.o $(PI4) $(B)/pi4iqscan.o $(B)/pi4iqmix.o $(COMMON)
+	$(CC) -o $@ $^ $(LIBS)
+cwd: $(B)/cwd.o $(CW_O) $(B)/wavread.o
 	$(CC) -o $@ $^ $(LIBS)
 
 # twistenc: the encoders and the transmitter, linked statically
@@ -177,26 +186,32 @@ tests/pad_riff: tests/pad_riff.c
 # linked against the shared libraries, as the application uses them
 tests/test_libs tests/test_tx tests/test_audio: tests/%: tests/%.c tests/synth.c $(LIBS_ALL)
 	$(CC) $(TCFLAGS) -o $@ $(SRCS) $(LIBS_ALL) $(LIB_RPATH) -lm
+# the CW network against ONNX Runtime's figures
+tests/cwnn_check: tests/cwnn_check.c core/cwnn.c core/cwnn_weights.c tests/cwnn_ref.h
+	$(CC) $(TCFLAGS) -o $@ tests/cwnn_check.c core/cwnn.c core/cwnn_weights.c -lm
+# the CW simulator (a TWIST L frame from libtwist)
+tests/gen_cw: tests/gen_cw.c $(LIBTW)
+	$(CC) $(TCFLAGS) -o $@ $(SRCS) $(LIBTW) $(LIB_RPATH) -lm
 firmware/test_twist_encoder: firmware/test_twist_encoder.c firmware/twist_encoder.c
 	$(CC) -std=c99 -O2 -Wall -Wextra -Ifirmware -o $@ $(SRCS)
 
 tests: $(TESTS)
 
-test: twistd operad pi4d twistenc twistlive tests/test_encoder tests/snr_agc tests/test_threads tests/deep_shadow tests/pi4_test tests/gen_test_wav tests/gen_wide tests/pad_riff tests/test_libs tests/test_tx tests/test_audio firmware/test_twist_encoder
+test: twistd operad pi4d cwd twistenc twistlive tests/gen_cw tests/cwnn_check tests/test_encoder tests/snr_agc tests/test_threads tests/deep_shadow tests/pi4_test tests/gen_test_wav tests/gen_wide tests/pad_riff tests/test_libs tests/test_tx tests/test_audio firmware/test_twist_encoder
 	sh tests/run_tests.sh
 
-install: twistd operad pi4d $(LIBS_ALL)
+install: twistd operad pi4d cwd $(LIBS_ALL)
 	$(INSTALL) -d $(BINDIR) $(LIBDIR) $(INCDIR)
-	$(INSTALL) -m 755 twistd operad pi4d $(BINDIR)/
+	$(INSTALL) -m 755 twistd operad pi4d cwd $(BINDIR)/
 	$(INSTALL) -m 755 $(LIBS_ALL) $(LIBDIR)/
-	$(INSTALL) -m 644 core/twltypes.h core/twcore.h core/libtwist.h core/twcl.h core/libpi4.h $(INCDIR)/
+	$(INSTALL) -m 644 core/twltypes.h core/twcore.h core/libtwist.h core/twcl.h core/libpi4.h core/libcw.h $(INCDIR)/
 
 uninstall:
-	rm -f $(BINDIR)/twistd $(BINDIR)/operad $(BINDIR)/pi4d
+	rm -f $(BINDIR)/twistd $(BINDIR)/operad $(BINDIR)/pi4d $(BINDIR)/cwd
 	cd $(LIBDIR) && rm -f $(LIBS_ALL)
-	cd $(INCDIR) && rm -f twltypes.h twcore.h libtwist.h twcl.h libpi4.h
+	cd $(INCDIR) && rm -f twltypes.h twcore.h libtwist.h twcl.h libpi4.h libcw.h
 
 clean:
-	rm -rf $(B) twistd operad pi4d twistenc twistlive $(LIBS_ALL) *.dll.a $(TESTS) tests/*.exe firmware/*.exe *.exe
+	rm -rf $(B) twistd operad pi4d cwd twistenc twistlive $(LIBS_ALL) *.dll.a $(TESTS) tests/*.exe firmware/*.exe *.exe
 
 .PHONY: all tests test install uninstall clean

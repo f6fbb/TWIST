@@ -5,6 +5,7 @@
  *   libtwist   (libtwist.h) TWIST S and TWIST L frames, twt_*
  *   libopera   (twcl.h)     the classic frame, twcl_*
  *   libpi4     (libpi4.h)   PI4, pi4l_*
+ *   libcw      (libcw.h)    CW beacons, cwl_*
  *
  * The three protocol libraries do not know each other; each depends
  * on nothing but its own code and the common signal processing
@@ -50,6 +51,8 @@
 #define TWL_PROTO_ALL    7   /* the three OOK frames                               */
 #define TWL_PROTO_PI4    8   /* PI4 (4-FSK, OZ2M), in its own zone:
                                 pi4_f_center +/- pi4_tol (libpi4)                 */
+#define TWL_PROTO_CW    16   /* a beacon's CW message: callsign + locator
+                                (libcw, its own settings: cwl_settings_t)        */
 
 #define TWL_MAX_CHIPS  321   /* longest OOK frame (TWIST L)                  */
 

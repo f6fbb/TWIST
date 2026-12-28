@@ -42,6 +42,8 @@ License: GPL-3+ (/usr/share/common-licenses/GPL-3)
 The OPERA classic coding chain comes from the GPL sources of F4GCB and
 7L1RLL; the PI4 decoder after JT4 of WSJT-X (K1JT): see CREDITS.md in the
 sources. The .NET runtime included is MIT licensed (Microsoft).
+The CW network's weights in libcw.so are DeepCW's (e04, MIT licence):
+/opt/twist-console/LICENSE-DeepCW.txt.
 COPY
 cp docs/TWIST-Console-Guide-utilisateur.pdf "$pkg/usr/share/doc/twist-console/"
 
@@ -57,12 +59,12 @@ Recommends: libhamlib-utils
 Section: hamradio
 Priority: optional
 Homepage: https://github.com/f6fbb/TWIST
-Description: weak-signal beacons: TWIST, OPERA and PI4, receive and transmit
+Description: weak-signal beacons: TWIST, OPERA, PI4 and CW, receive and transmit
  TWIST Console receives and transmits the amateur radio weak-signal beacon
- modes TWIST (S and L frames), OPERA and PI4: continuous decoding of the
+ modes TWIST (S and L frames), OPERA, PI4 and the CW of beacons: continuous decoding of the
  sound card or of WAV files, waterfall, spots list and journal,
  publication (MQTT, fbbspots), radio through Hamlib (rigctld), beacon
- sequences. With the command-line decoders twistd, operad and pi4d
+ sequences. With the command-line decoders twistd, operad, pi4d and cwd
  (/opt/twist-console/outils).
 CTRL
 

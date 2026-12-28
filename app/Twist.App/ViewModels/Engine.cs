@@ -4,7 +4,7 @@ using Twist.App.Lang;
 namespace Twist.App.ViewModels;
 
 // What the application knows of the native libraries (libtwcore and
-// libtwist, required; libopera and libpi4, optional - chosen at
+// libtwist, required; libopera, libpi4 and libcw, optional - chosen at
 // installation). The application starts even without them (the
 // interface can be shown), and says so in the status bar.
 public static class Engine
@@ -15,6 +15,7 @@ public static class Engine
     // the optional protocols, their library present
     public static bool HasClassic { get; }
     public static bool HasPi4 { get; }
+    public static bool HasCw { get; }
 
     static Engine()
     {
@@ -25,7 +26,8 @@ public static class Engine
             Loaded = true;
             HasClassic = LibTwist.HasClassic;
             HasPi4 = LibTwist.HasPi4;
-            Program.Log(null, "libtwcore, libtwist " + Version + " loaded" + (HasClassic ? ", libopera" : "") + (HasPi4 ? ", libpi4" : ""));
+            HasCw = LibTwist.HasCw;
+            Program.Log(null, "libtwcore, libtwist " + Version + " loaded" + (HasClassic ? ", libopera" : "") + (HasPi4 ? ", libpi4" : "") + (HasCw ? ", libcw" : ""));
         }
         catch (Exception e)
         {
@@ -46,6 +48,7 @@ public static class Engine
             TwlProto.TwistS => "TWIST S",
             TwlProto.TwistL => "TWIST L",
             TwlProto.Pi4 => "PI4",
+            TwlProto.Cw => "CW",
             _ => "classic",
         };
 

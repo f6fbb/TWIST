@@ -1,6 +1,6 @@
 #!/bin/bash
 # check-versions.sh - for each command-line decoder (twistd, operad,
-# pi4d): did it change since the last Release (tag vX.Y.Z), and was its
+# pi4d, cwd): did it change since the last Release (tag vX.Y.Z), and was its
 # version (cli/versions.h) raised? Run from the root of the repository,
 # after "make" (the CI does it on each push and pull request):
 #
@@ -37,9 +37,15 @@ files_of() {     # files_of <program>
 
 status=0
 echo "Decoders since $tag:"
-for prog in twistd operad pi4d; do
+for prog in twistd operad pi4d cwd; do
     key=$(tr a-z A-Z <<<"$prog"); key=${key%D}D            # twistd -> TWISTD
     [ "$prog" = pi4d ] && key=PI4D
+    # a decoder that came after that Release: new, nothing to compare
+    src=cli/$prog.c; [ "$prog" = operad ] && src=cli/twistd.c
+    if ! git cat-file -e "$tag:$src" 2>/dev/null; then
+        echo "  $prog $(sed -n "s/^#define ${key}_VERSION *\"\([^\"]*\)\".*/\1/p" cli/versions.h): new since $tag"
+        continue
+    fi
     old=$(version_at "$tag" "$key"); new=$(version_at HEAD "$key")
     # the working tree, if cli/versions.h is changed but not committed
     cur=$(sed -n "s/^#define ${key}_VERSION *\"\([^\"]*\)\".*/\1/p" cli/versions.h)

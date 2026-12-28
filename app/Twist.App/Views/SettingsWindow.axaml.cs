@@ -34,7 +34,7 @@ public partial class SettingsWindow : Window
     async void OnNewProfile(object? sender, RoutedEventArgs e)
     {
         if (Vm is null) return;
-        await ProfileWindow.New(Vm.CurrentProfileName, Vm.NewProfile).ShowDialog<bool>(this);
+        await ProfileWindow.New(Vm.CurrentProfileName, Vm.CurrentMemoryCount, Vm.NewProfile).ShowDialog<bool>(this);
     }
 
     async void OnRenameProfile(object? sender, RoutedEventArgs e)

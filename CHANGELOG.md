@@ -1,7 +1,7 @@
 # Changelog
 
 TWIST Console and its libraries have one version number; the
-command-line decoders (twistd, operad, pi4d) each have their own
+command-line decoders (twistd, operad, pi4d, cwd) each have their own
 (cli/versions.h), raised only when they change. Each version of TWIST
 Console has its section below, `## [version] - date`: the CI takes it as
 the text of the Release and of the update offered by the program. The
@@ -10,6 +10,92 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-28
+
+The CW of beacons, memories, a callsign per profile.
+
+### CW of beacons
+- A new protocol: the CW message of beacons, alone or with their TWIST,
+  OPERA, PI4 frames, on its own tone (FSK beacon) or keyed on the
+  carrier (OOK beacon). The callsign and the locator are given only when
+  sure; the telemetry that follows them goes to the journal.
+- Three readings:
+  - a fast reading, as the ear does: each copy read alone, by the
+    lengths of its elements and gaps against a unit measured on the copy
+    itself (any keyer's weighting), the level followed through fading;
+  - a neural network, DeepCW's narrow model (e04, MIT licence), run in
+    plain C in the library (no ONNX Runtime): it reads each copy far
+    better through fading (QSB), short dots and irregular keying, down
+    to about -12 dB (2500 Hz);
+  - for weak signals, the deep decoding: the copies of several cycles
+    added up, synchronised on the beacon's long carrier ("tune"). In
+    simulations at 15 wpm: right at -16 dB with 8 cycles, often at
+    -18 dB, at -14 dB with 2 to 4.
+- The copies read are kept from pass to pass, and the callsign and
+  locator rebuilt from them character by character, as one listening
+  does: each character sure once read the same twice with nothing
+  against; where the fast reading has read a character without a doubt
+  (strong, steady, every element of its class), it decides - the network
+  can be wrong the same way every time. A result of copies added up is
+  given when sure in two deep decodings in a row. No false decode in the
+  simulations, nor on noise, nor on digital frames.
+- Off the air (recordings in tests/real): F1ZXK, F1ZSA, F5ZVJ (FSK, its
+  carrier between the callsign and the locator), F5ZAL (its CW after its
+  OPERA frames, on the same tone), F5ZZO weak with short dots, F1ZSA
+  with fast QSB. A strong beacon gives its spot 10 to 30 s after the end
+  of the first copy.
+- Its SNR in the convention of the frames (TWIST, OPERA: average power
+  over a frame), the carrier-on power minus 3 dB: one transmitter shows
+  the same SNR in CW and in its frames.
+- `libcw` (`core/libcw.h`, `cwl_`): the decoder; it keeps the audio itself
+  (10 minutes) and is called every few seconds; `cwl_live` gives what is
+  read and the rebuilding, for display. `TWL_PROTO_CW` in twltypes.h.
+- `cwd` 1.0.0: the command-line decoder of WAV files (`-L`: what is read
+  after each decode; `-E`: the decode interval).
+- TWIST Console: CW in Réception, in the toolbar and in Réglages ›
+  Décodage (off by default; tone and width); searched in its own zone
+  (800 Hz) and in the OOK zone. A CW band above the spots shows what is
+  read live and the callsign and locator being rebuilt, each character
+  coloured by what it is worth. Decoded every 3 s of audio; started
+  afresh when the radio's frequency changes. Its spots in the list, the
+  journal and fbbspots / MQTT (mode "CW"), one per beacon every
+  10 minutes at most.
+- Windows installer: CW is a component, checked by default; the update
+  brings it to an installation made before it existed. LICENSE-DeepCW.txt
+  shipped with it.
+
+### Memories
+- Each profile has a list of memories (a name, the radio's dial
+  frequency), in the title bar next to the profile. One chosen tunes the
+  radio by CAT; without CAT it sets the frequency of the spots (the radio
+  tuned by hand). Not while transmitting or a cycle runs.
+- Added and changed in place: "+" memorises the frequency now (the name
+  offered: the last callsign received), "✎" renames, moves, deletes or
+  takes the radio's frequency.
+- A new profile copied from another leaves its memories out, unless
+  "with its memories" is ticked.
+- A spot whose frame started before a change of frequency keeps the
+  frequency before (fbbspots, MQTT, CSV).
+
+### Profiles
+- The callsign and the locator belong to each profile (F1HDI at home,
+  F1HDI/P portable): they were the station's, one for all profiles. A
+  settings file of before gives every profile the station's. The list of
+  known callsigns stays common to all profiles.
+
+### Radio
+- Windows: a serial port typed as its number ("3") is COM3 (rigctld
+  opened nothing and the radio "did not answer").
+- "La radio ne répond pas" says what was asked (port, speed, model) and
+  the usual reasons (the CI-V port, its speed, another program holding
+  it).
+- No more "unobserved task" in the error log after a rigctld connection
+  timed out.
+
+### Interface
+- The spots header: signals being received no longer cover the buttons
+  (the text cut before them).
+
 ### Distribution
 - Linux: a Debian/Ubuntu package, `TWIST-Console-<version>-linux-amd64.deb`,
   in each Release (Ubuntu 22.04, Debian 12, Mint 21 and later): `sudo
@@ -17,16 +103,15 @@ Release.
   its dependencies (FFTW, PortAudio, ICU; Hamlib recommended), in
   /opt/twist-console, with the `twist-console` command and the menu
   entry; `sudo apt remove twist-console` removes it. The .tar.gz stays,
-  for the other distributions. Tried by the CI on clean Ubuntu 22.04,
-  24.04, Debian 12 and 13.
+  for the other distributions.
+- CI: the installers and the command-line tools of a pull request are
+  kept as artifacts too (to try a branch before it is merged).
 
 ### Decoders
 - Each command-line decoder has its own version, raised only when it
-  changes (cli/versions.h): twistd 1.0.1, operad 1.0.1, pi4d 1.6.0 (its
-  own line, from the pi4d project). `-v` shows the version of TWIST
-  Console too: "operad 1.0.1 (TWIST Console 1.0.0) - F6FBB 2026". The CI
-  warns of a decoder changed without a new version
-  (tools/check-versions.sh).
+  changes (cli/versions.h): twistd 1.0.1, operad 1.0.1, pi4d 1.6.0, cwd
+  1.0.0. `-v` shows the version of TWIST Console too. The CI warns of a
+  decoder changed without a new version (tools/check-versions.sh).
 
 ## [1.0.0] - 2026-12-17
 

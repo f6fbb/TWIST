@@ -106,8 +106,9 @@ public static class Report
         sb.AppendLine(L.F("{0} — rapport du {1:yyyy-MM-dd HH:mm:ss} UTC ({2:HH:mm:ss} heure locale)", AppVersion, DateTime.UtcNow, DateTime.Now));
         sb.AppendLine(L.F("Système : {0} {1}, .NET {2}", RuntimeInformation.OSDescription, RuntimeInformation.OSArchitecture, Environment.Version));
         sb.AppendLine(L.F("Programme : {0}", Environment.ProcessPath));
-        try { sb.AppendLine(L.F("Bibliothèques : libtwcore, libtwist {0} (API {1}) ; libopera {2} ; libpi4 {3}", LibTwist.Version, LibTwist.GetApiVersion(),
-            LibTwist.HasClassic ? L.T("présente") : L.T("absente"), LibTwist.HasPi4 ? L.T("présente") : L.T("absente"))); }
+        try { sb.AppendLine(L.F("Bibliothèques : libtwcore, libtwist {0} (API {1}) ; libopera {2} ; libpi4 {3} ; libcw {4}", LibTwist.Version, LibTwist.GetApiVersion(),
+            LibTwist.HasClassic ? L.T("présente") : L.T("absente"), LibTwist.HasPi4 ? L.T("présente") : L.T("absente"),
+            LibTwist.HasCw ? L.T("présente") : L.T("absente"))); }
         catch (Exception e) { sb.AppendLine(L.T("Moteur : absent — ") + e.Message); }
         sb.AppendLine($"Hamlib : {Hamlib.Tool("rigctld") ?? L.T("rigctld introuvable")}");
         sb.AppendLine();
