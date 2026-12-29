@@ -53,10 +53,11 @@ jobs:
           dotnet build app/Twist.sln -c Release -nologo
           (sudo systemctl start mosquitto || mosquitto -d -p 1883) && sleep 1
           # a failure is also given as an annotation (readable without the log)
-          rc=0; TWIST_MQTT=1 dotnet test app/Twist.Tests -c Release --no-build -nologo > dtest.log 2>&1 || rc=$?
+          rc=0; TWIST_MQTT=1 dotnet test app/Twist.Tests -c Release --no-build -nologo --blame > dtest.log 2>&1 || rc=$?
           cat dtest.log
           if [ $rc -ne 0 ]; then
-            echo "::error title=dotnet test failed::$(grep -E -A12 '^\s*Failed ' dtest.log | head -n 60 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}')"
+            # (--blame: a crash of the test host names the test that was running)
+            echo "::error title=dotnet test failed::$(grep -E -A12 '^\s*Failed |were running|was running' dtest.log | head -n 60 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}')"
             exit $rc
           fi
           cp libtwcore.so libtwist.so libopera.so libpi4.so libcw.so app/Twist.Screenshots/bin/Release/net8.0/
