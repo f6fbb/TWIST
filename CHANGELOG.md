@@ -10,6 +10,18 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.1-beta.2] - 2026-12-29
+
+### CW
+- One CW spot per callsign *and locator* every 10 minutes: a wrong
+  reading (F5ZZO ON12AX, shown doubtful and not sent) held back the
+  right one (F5ZZO JN12AX, sure 10 minutes later in the status bar but
+  never spotted).
+
+### CI
+- The application's tests run with `--blame`: a crash of the test host
+  names the test that was running.
+
 ## [1.1.1-beta.1] - 2026-12-29
 
 ### Spots
