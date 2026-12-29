@@ -48,7 +48,7 @@ jobs:
       - name: Engine tests (make test)
         run: set -o pipefail; installer/macos/make.sh deps test 2>&1 | tee logs/make-test.log
       - name: Application tests (dotnet test)
-        run: set -o pipefail; dotnet test app/Twist.Tests -c Release -nologo 2>&1 | tee logs/dotnet-test.log
+        run: set -o pipefail; dotnet test app/Twist.Tests -c Release -nologo --blame 2>&1 | tee logs/dotnet-test.log
       - name: Hamlib of the application
         run: |
           H="dist/TWIST Console.app/Contents/MacOS/hamlib"

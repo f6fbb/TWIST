@@ -10,6 +10,36 @@ Release.
 
 ## [Unreleased]
 
+## [1.1.1-beta.2] - 2026-12-29
+
+### CW
+- One CW spot per callsign *and locator* every 10 minutes: a wrong
+  reading (F5ZZO ON12AX, shown doubtful and not sent) held back the
+  right one (F5ZZO JN12AX, sure 10 minutes later in the status bar but
+  never spotted).
+
+### CI
+- The application's tests run with `--blame`: a crash of the test host
+  names the test that was running.
+
+## [1.1.1-beta.1] - 2026-12-29
+
+### Spots
+- The RF frequency of a spot is the radio's at the end of its frame, no
+  longer at its start: a frequency set a little late (the radio tuned by
+  hand, then the memory or the field set during the frame) is the
+  frame's. The spot of F5ZAL went to fbbspots on 144.490614 (the
+  frequency before) while the list showed 144.476114. A change after the
+  end of the frame still leaves the spot the frequency before; the last
+  changes are all kept, not only the last one.
+- The list, the spots (fbbspots, MQTT) and the CSV journal take the same
+  frequency (the list took the radio's at the moment of the decode).
+
+### Waterfall
+- The frequencies of the axis in white, bolder (hard to read, in the
+  light theme above all); the search zones tinted on the axis too (cyan
+  for the OOK frames, green for PI4).
+
 ## [1.1.0] - 2026-12-28
 
 The CW of beacons, memories, a callsign per profile.

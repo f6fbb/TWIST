@@ -433,7 +433,7 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
     // ---- the CW (libcw) ----
     long _cwFrom = -1;              // the count of samples given to it so far
     double _cwAudio;                // seconds of audio given since its last decode
-    readonly List<(string call, DateTime start)> _cwSeen = new();
+    readonly List<(string call, string loc, DateTime start)> _cwSeen = new();
     readonly List<DateTime> _cwTextSeen = new();
     string _cwReading = ""; bool _cwSure; DateTime? _cwReadUtc; CwLive? _cwLive;
 
@@ -510,11 +510,14 @@ public sealed class Receiver : IDisposable, Controls.IAudioTap
         foreach (var p in spots)
         {
             var start = t0.AddSeconds(p.Start);
-            // one spot per callsign every CwDupSeconds at most: each decode
-            // reads the same minutes again
-            if (_cwSeen.Exists(x => x.call == p.Call && Math.Abs((x.start - start).TotalSeconds) < CwDupSeconds)) continue;
+            // one spot per callsign and locator every CwDupSeconds at most:
+            // each decode reads the same minutes again. Another locator is
+            // another spot: a wrong one (shown doubtful, not sent) must not
+            // hold back the right one read a few minutes later.
+            string loc = (p.Loc ?? "").ToUpperInvariant();
+            if (_cwSeen.Exists(x => x.call == p.Call && x.loc == loc && Math.Abs((x.start - start).TotalSeconds) < CwDupSeconds)) continue;
             if (_cwSeen.Count >= 64) _cwSeen.RemoveAt(0);
-            _cwSeen.Add((p.Call, start));
+            _cwSeen.Add((p.Call, loc, start));
             fresh++;
             SpotDecoded?.Invoke(new Spot(start, TwlProto.Cw, p.Call, p.Loc ?? "", p.Snr, p.Freq, false, delay));
         }
