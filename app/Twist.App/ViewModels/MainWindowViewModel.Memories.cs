@@ -182,15 +182,36 @@ public partial class MainWindowViewModel
         return x is > 0.01 and < 300000 ? Math.Round(x, 6) : null;
     }
 
-    // ---- the RF frequency of a spot: the radio's at its start ----
+    // ---- the RF frequency of a spot: the radio's at the end of its frame ----
 
-    double _prevMHz; DateTime _freqChangedUtc = DateTime.MinValue;
+    // the changes of the radio's frequency (time, before), newest last
+    readonly List<(DateTime utc, double before)> _freqChanges = new();
 
-    // a frame that started before the last change of frequency was heard
-    // on the frequency before (decoded after it, it is still that one's)
-    double? RfMHz(DateTime startUtc, double audioHz)
+    void FreqChanged(double before)
     {
-        double mhz = startUtc < _freqChangedUtc && _prevMHz > 0 ? _prevMHz : Num(RadioFrequency) ?? 0;
+        _freqChanges.Add((DateTime.UtcNow, before));
+        if (_freqChanges.Count > 64) _freqChanges.RemoveAt(0);
+    }
+
+    // the radio's frequency at a moment: the current one, unless it was
+    // changed since (then the one before each change, back to that moment)
+    double FreqAt(DateTime utc) => FreqAt(Num(RadioFrequency) ?? 0, _freqChanges, utc);
+
+    public static double FreqAt(double now, IReadOnlyList<(DateTime utc, double before)> changes, DateTime utc)
+    {
+        double mhz = now;
+        for (int i = changes.Count - 1; i >= 0 && changes[i].utc > utc; i--) mhz = changes[i].before;
+        return mhz;
+    }
+
+    // a frame is the radio's frequency at its end: decoded after a change,
+    // it is still the frequency it was heard on; a frequency set a little
+    // late (radio tuned by hand, then the memory or the field) is that of
+    // the frame if set before its end. The list, the spots (fbbspots, MQTT)
+    // and the journal: the same value.
+    double? RfMHz(DateTime startUtc, double audioHz, double frameS = 0)
+    {
+        double mhz = FreqAt(startUtc.AddSeconds(frameS));
         return mhz > 0 ? mhz + audioHz / 1e6 : null;
     }
 }

@@ -312,9 +312,13 @@ public class WaterfallView : Control
     static readonly IBrush Pi4ZoneFill = new SolidColorBrush(Color.Parse("#8FD16A"), 0.06);
     static readonly IBrush Pi4ZoneLine = new SolidColorBrush(Color.Parse("#8FD16A"));
     static readonly IBrush AxisBg = new SolidColorBrush(Color.Parse("#10161D"));
-    static readonly IBrush AxisText = new SolidColorBrush(Color.Parse("#93A1AF"));
-    static readonly IBrush TickBrush = new SolidColorBrush(Color.Parse("#4A5866"));
+    static readonly IBrush AxisText = new SolidColorBrush(Color.Parse("#FFFFFF"));
+    static readonly IBrush TickBrush = new SolidColorBrush(Color.Parse("#8A98A6"));
+    // (the search zones on the axis: its background tinted by their colour)
+    static readonly IBrush AxisZone = new SolidColorBrush(Color.Parse("#5CC8E0"), 0.30);
+    static readonly IBrush AxisPi4Zone = new SolidColorBrush(Color.Parse("#8FD16A"), 0.30);
     static readonly Typeface Face = new("Inter");
+    static readonly Typeface FaceBold = new("Inter", FontStyle.Normal, FontWeight.SemiBold);
 
     // the minute line: bright dashes over a dark line, and the time on a
     // dark box (testers: hardly seen in the noise)
@@ -392,6 +396,9 @@ public class WaterfallView : Control
         // frequency axis, on top: a tick every 50 Hz (100 if too dense)
         // pointing at the picture, a value every 100 Hz (200 or 500 if narrow)
         ctx.FillRectangle(AxisBg, new Rect(0, 0, w, AxisHeight));
+        void AxisTint(double c, double hw, IBrush b) => ctx.FillRectangle(b, new Rect(X(c - hw), 0, X(c + hw) - X(c - hw), AxisHeight));
+        if (ShowZone) AxisTint(Center, HalfWidth, AxisZone);
+        if (ShowPi4Zone) AxisTint(Pi4Center, Pi4HalfWidth, AxisPi4Zone);
         double pxHz = w / Band;
         double tickStep = pxHz * 50 >= 8 ? 50 : 100;
         double labelStep = pxHz * 100 >= 46 ? 100 : pxHz * 200 >= 46 ? 200 : 500;
@@ -402,7 +409,7 @@ public class WaterfallView : Control
             ctx.DrawLine(new Pen(TickBrush, 1), new Point(x, AxisHeight - (major ? 6 : 3)), new Point(x, AxisHeight));
             if (!major) continue;
             var t = new FormattedText(f.ToString("0"), System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                Face, 11, AxisText);
+                FaceBold, 11, AxisText);
             ctx.DrawText(t, new Point(Math.Clamp(x - t.Width / 2, 0, Math.Max(0, w - t.Width)), 1));
         }
     }

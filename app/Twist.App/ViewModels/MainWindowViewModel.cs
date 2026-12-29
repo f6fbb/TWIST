@@ -422,7 +422,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         double old = Volatile.Read(ref _radioMHz), mhz = Num(value) is double m && m > 0 ? m : 0;
         Volatile.Write(ref _radioMHz, mhz);   // for the decoding thread (WAV names)
-        if (old > 0 && mhz > 0 && Math.Abs(mhz - old) > 1e-7 && !_loading) { _prevMHz = old; _freqChangedUtc = DateTime.UtcNow; }
+        if (old > 0 && mhz > 0 && Math.Abs(mhz - old) > 1e-7 && !_loading) FreqChanged(old);
         SyncMemorySelection();
         // another frequency (more than 1 kHz away: not a CAT tweak): the CW
         // decoder starts afresh, its audio was the beacon before
@@ -733,7 +733,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             w.vm.LocTip = Pi4Tip(loc, c.Call, after: true);
             var done = w.s with { Call = c.Call.ToLowerInvariant() };
             _book.Heard(c.Call, w.s.Loc);
-            PublishSpot(done, RfMHz(done.StartUtc, done.FreqHz));
+            PublishSpot(done, RfMHz(done.StartUtc, done.FreqHz, FrameSeconds(done.Proto)));
             WriteCsv(done);
             Log(L.F("PI4 /{0} : indicatif {1} (trame suivante)", loc, c.Call));
         }
@@ -790,7 +790,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             LocTip = !pi4Loc ? null : Pi4Tip(s.Loc.ToUpperInvariant(), s.Call == "" ? null : s.Call, after: false),
             Snr = (s.Snr < 0 ? "−" : "") + Math.Abs(Math.Round(s.Snr)).ToString("0"),
             Audio = s.FreqHz.ToString("0"),
-            Rf = Rf(s.FreqHz),
+            Rf = RfMHz(s.StartUtc, s.FreqHz, FrameSeconds(s.Proto)) is double rf ? FormatMHz(rf) : "—",
             Distance = dist ?? "—",
             Azimuth = az ?? "—",
         };
@@ -815,7 +815,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         if (doubt is null && s.Call != "")
         {
-            PublishSpot(shown, RfMHz(s.StartUtc, s.FreqHz));
+            PublishSpot(shown, RfMHz(s.StartUtc, s.FreqHz, FrameSeconds(s.Proto)));
             // the chime, for spots received live only (not a file replayed)
             if (_cfg.Interface.SpotSound && SelectedSource is { IsFile: false, Path: null }) Services.Chime.Play();
         }
@@ -837,7 +837,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var da = s.Loc != "" && Locator != "" ? Maidenhead.DistanceAzimuth(Locator, s.Loc) : null;
         try
         {
-            double? rf = RfMHz(s.StartUtc, s.FreqHz);
+            double? rf = RfMHz(s.StartUtc, s.FreqHz, FrameSeconds(s.Proto));
             _csv.Append(s with { StartUtc = NearestSecond(s.StartUtc) }, Engine.Label(s.Proto), rf, da?.km, da?.az, _rx?.SourceName ?? "", doubt);
             _csvFailed = false;
         }
@@ -913,9 +913,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         new DateTime((t.Ticks + TimeSpan.TicksPerSecond / 2) / TimeSpan.TicksPerSecond * TimeSpan.TicksPerSecond, t.Kind);
 
     // RF frequency = radio frequency (entered for now; CAT at step 6) + audio
-    string Rf(double audioHz) =>
-        Num(RadioFrequency) is double mhz && mhz > 0 ? FormatMHz(mhz + audioHz / 1e6) : "—";   // 144,490 520
-
     void OnPass(PassInfo p)
     {
         Pi4Expire(p.EndUtc);
